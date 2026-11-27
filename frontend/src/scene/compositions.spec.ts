@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import { compositions, type CompositionName, type SceneOrientation } from './compositions'
+import { RINGS } from '@/chart/chartGeometry'
+
+import { compositions, CREATION_RINGS, creationLayout, type CompositionName, type SceneOrientation } from './compositions'
 import type { Size } from './layout'
 import { frameOf } from './sceneStore'
 
@@ -61,5 +63,77 @@ describe('intake story', () => {
 
   it('holds the last frame on the review stub so leaving step 04 does not fly back to the hero', () => {
     expect(compositions.review).toBe(compositions['intake.time'])
+  })
+})
+
+// SCR-06 «Циферблат рождения»: the planet is the inner circle of the wheel and
+// the three orbits are its rings, so the WebGL frame and the SVG wheel must
+// agree on one set of radii, and the wheel must fit next to the text.
+describe.each(viewports)('creation frame at $width×$height', (viewport) => {
+  const hero = frameOf(viewport, compositions.hero[viewport.orientation])
+  const frame = frameOf(viewport, compositions.creation[viewport.orientation])
+  const radius = frame.planet.r / CREATION_RINGS.planet
+  /** Axis labels stand outside the zodiac ring. */
+  const labels = 36
+
+  it('never enlarges the plate past the hero', () => {
+    expect(frame.scale).toBeLessThanOrEqual(hero.scale + 1e-9)
+  })
+
+  it('keeps the whole wheel and its labels on screen', () => {
+    expect(frame.planet.x - radius - labels).toBeGreaterThanOrEqual(0)
+    expect(frame.planet.x + radius + labels).toBeLessThanOrEqual(viewport.width)
+    expect(frame.planet.y - radius - labels).toBeGreaterThanOrEqual(0)
+    expect(frame.planet.y + radius).toBeLessThanOrEqual(viewport.height)
+  })
+
+  it('puts the wheel where the layout does and leaves room for the text column', () => {
+    const layout = creationLayout(viewport)
+    expect(frame.planet.x).toBeCloseTo(layout.wheel.x, 6)
+    expect(frame.planet.y).toBeCloseTo(layout.wheel.y, 6)
+    expect(radius).toBeCloseTo(layout.wheel.r, 6)
+    if (layout.stacked) {
+      // Under the wheel and its labels, with at least 52px of sky at the sides.
+      expect(layout.column.top).toBeGreaterThanOrEqual(frame.planet.y + radius)
+      expect(frame.planet.x - radius).toBeGreaterThanOrEqual(52 - 1e-9)
+      expect(frame.planet.y + radius).toBeLessThan(viewport.height * 0.66)
+    } else {
+      // Column at least 360px wide, clear of the wheel's labels.
+      expect(layout.column.width).toBeGreaterThanOrEqual(360)
+      expect(layout.column.left + layout.column.width + labels).toBeLessThanOrEqual(frame.planet.x - radius)
+    }
+  })
+})
+
+describe('creation layout', () => {
+  it('centres text and wheel as one group on a wide screen instead of leaving a gap', () => {
+    const { column, wheel } = creationLayout({ width: 1920, height: 1080 })
+    const left = column.left
+    const right = 1920 - (wheel.x + wheel.r)
+    expect(Math.abs(left - right)).toBeLessThan(120)
+  })
+
+  it('gives a tablet a wheel of at least half its width', () => {
+    expect(creationLayout({ width: 768, height: 1024 }).wheel.r * 2).toBeGreaterThanOrEqual(768 * 0.5)
+  })
+})
+
+describe('creation rings', () => {
+  it('match the radii of the SVG wheel', () => {
+    expect(CREATION_RINGS.planet).toBe(RINGS.planet)
+    expect(CREATION_RINGS.rings).toEqual([RINGS.aspects, RINGS.bodies, RINGS.zodiacOuter])
+  })
+
+  it('turn the orbits into flat circles around the planet', () => {
+    for (const orientation of ['landscape', 'portrait'] as const) {
+      const { orbits } = compositions.creation[orientation]
+      expect(orbits.tiltDeg).toBe(0)
+      expect(orbits.flattening).toBe(1)
+      expect(orbits.center).toEqual({ x: 0, y: 0 })
+      // Radii are in planet radii: ring / planet ring.
+      orbits.radii.forEach((r, i) => {
+        expect(r * CREATION_RINGS.planet).toBeCloseTo(CREATION_RINGS.rings[i] as number, 9)
+      })
+    }
   })
 })

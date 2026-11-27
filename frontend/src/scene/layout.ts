@@ -21,6 +21,10 @@ export interface PlanetAnchor {
   y: number
   r: number
   fromRight: boolean
+  /** 'free' only: x is an offset from the viewport centre (fromRight is ignored). */
+  fromCenter?: boolean
+  /** 'free' only: the planet in viewport pixels, for frames laid out by their screen rather than by design units. */
+  fit?: (viewport: Size) => Circle
 }
 
 export interface SceneFrame {
@@ -71,7 +75,8 @@ export function computeFrame(viewport: Size, design: Size, anchor: PlanetAnchor,
   const u = designUnit(viewport, design)
   const anchorScale = (anchor.r * u) / plate.planet.r
   if (coverage === 'free') {
-    const x = anchor.fromRight ? viewport.width - anchor.x * u : anchor.x * u
+    if (anchor.fit) return frameAroundPlanet(viewport, u, anchor.fit(viewport), plate)
+    const x = anchor.fromCenter ? viewport.width / 2 + anchor.x * u : anchor.fromRight ? viewport.width - anchor.x * u : anchor.x * u
     return frameAroundPlanet(viewport, u, { x, y: anchor.y * u, r: anchor.r * u }, plate)
   }
   const cover = Math.max(viewport.width / plate.width, viewport.height / plate.height)

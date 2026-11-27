@@ -14,6 +14,8 @@ export interface PlatePlacement {
   groundVeil: number
   /** Opacity of the veils over the left and bottom edges of the plate. */
   edgeVeil: number
+  /** Opacity of the veil that keeps only the planet and its near sky (creation). */
+  focusVeil: number
 }
 
 export function platePlacement(snapshot: SceneSnapshot, plate: Plate): PlatePlacement {
@@ -24,6 +26,7 @@ export function platePlacement(snapshot: SceneSnapshot, plate: Plate): PlatePlac
     scale,
     groundVeil: 1 - snapshot.groundReveal,
     edgeVeil: snapshot.edgeVeil,
+    focusVeil: snapshot.focusVeil,
   }
 }
 

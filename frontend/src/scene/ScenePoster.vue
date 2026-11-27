@@ -38,6 +38,7 @@ const box = useTemplateRef<HTMLDivElement>('box')
 const groundVeil = useTemplateRef<HTMLDivElement>('groundVeil')
 const leftVeil = useTemplateRef<HTMLDivElement>('leftVeil')
 const bottomVeil = useTemplateRef<HTMLDivElement>('bottomVeil')
+const focusVeil = useTemplateRef<HTMLDivElement>('focusVeil')
 
 let last: SceneSnapshot = props.rest
 
@@ -45,6 +46,7 @@ function apply(placement: PlatePlacement) {
   if (box.value) box.value.style.transform = plateTransform(placement, props.baseScale)
   if (groundVeil.value) groundVeil.value.style.opacity = String(placement.groundVeil)
   for (const veil of [leftVeil.value, bottomVeil.value]) if (veil) veil.style.opacity = String(placement.edgeVeil)
+  if (focusVeil.value) focusVeil.value.style.opacity = String(placement.focusVeil)
 }
 
 function place(snapshot: SceneSnapshot) {
@@ -112,6 +114,23 @@ const groundVeilStyle = computed(() => {
   return { top, '--veil-linear': linear, '--veil-eased': `linear-gradient(to bottom, ${stops.join(', ')})` }
 })
 
+/**
+ * Creation: only the planet stays, everything past its limb melts into the sky
+ * colour. The plate ends just past the planet at this scale, so its rim light
+ * would show the plate's edge; the wheel draws the atmosphere instead.
+ */
+const FOCUS_OVERHANG = 1200
+const focusVeilStyle = computed(() => {
+  const { planet } = plate.value
+  const k = props.baseScale
+  const x = planet.x * k + FOCUS_OVERHANG
+  const y = planet.y * k + FOCUS_OVERHANG
+  const r = planet.r * k
+  return {
+    background: `radial-gradient(circle at ${x.toFixed(1)}px ${y.toFixed(1)}px, transparent ${(r * 0.99).toFixed(1)}px, color-mix(in srgb, var(--cosmos-bg) 80%, transparent) ${(r * 1.04).toFixed(1)}px, var(--cosmos-bg) ${(r * 1.1).toFixed(1)}px)`,
+  }
+})
+
 const ghostStyle = computed(() => {
   if (!ghost.value) return {}
   return { ...boxStyle.value, transform: plateTransform(ghost.value.placement, props.baseScale) }
@@ -150,6 +169,7 @@ const vectorOpacity = computed(() => (props.vectorHidden || props.vectorMoving ?
       <div ref="groundVeil" class="scene-poster__ground-veil" :style="groundVeilStyle" />
       <div ref="leftVeil" class="scene-poster__edge scene-poster__edge--left" />
       <div ref="bottomVeil" class="scene-poster__edge scene-poster__edge--bottom" />
+      <div ref="focusVeil" class="scene-poster__focus" :style="focusVeilStyle" />
     </div>
     <div
       v-if="ghost"
@@ -162,6 +182,7 @@ const vectorOpacity = computed(() => (props.vectorHidden || props.vectorMoving ?
       <div class="scene-poster__ground-veil" :style="[groundVeilStyle, { opacity: ghost.placement.groundVeil }]" />
       <div class="scene-poster__edge scene-poster__edge--left" :style="{ opacity: ghost.placement.edgeVeil }" />
       <div class="scene-poster__edge scene-poster__edge--bottom" :style="{ opacity: ghost.placement.edgeVeil }" />
+      <div class="scene-poster__focus" :style="[focusVeilStyle, { opacity: ghost.placement.focusVeil }]" />
     </div>
     <svg
       class="scene-poster__vector"
@@ -269,6 +290,12 @@ const vectorOpacity = computed(() => (props.vectorHidden || props.vectorMoving ?
   left: -1200px;
   height: 1440px;
   background: linear-gradient(to bottom, transparent, var(--cosmos-bg) 240px);
+}
+
+.scene-poster__focus {
+  position: absolute;
+  inset: -1200px;
+  opacity: 0;
 }
 
 .scene-poster__ghost {

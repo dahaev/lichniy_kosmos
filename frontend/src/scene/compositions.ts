@@ -1,5 +1,5 @@
 import type { PlanetAnchor, Size } from './layout'
-import type { PlateId } from './plates'
+import type { Circle, PlateId } from './plates'
 
 /**
  * Scene compositions from ARCHITECTURE_MVP_v2 §17.1–17.2a. Each one is plain
@@ -86,6 +86,11 @@ export interface SceneComposition {
   groundReveal: number
   /** Opacity of the veil over plate edges a 'free' placement brings into view. */
   edgeVeil: number
+  /**
+   * Opacity of a round veil that keeps only the planet and a thin band of its
+   * sky: a plate shrunk this far would show all four of its edges. Absent = 0.
+   */
+  focusVeil?: number
 }
 
 /**
@@ -223,11 +228,105 @@ function quieter(base: typeof hero, intensity: number): typeof hero {
 const intakeTime = intake('time')
 
 /**
+ * Radii of the chart instrument in fractions of the wheel (src/chart
+ * RINGS): aspect circle 0.5, body ring 0.615, outer zodiac edge 1, with the
+ * planet filling 0.3. Kept here as numbers so the scene does not import the
+ * chart module; compositions.spec checks they agree.
+ */
+export const CREATION_RINGS = { planet: 0.3, rings: [0.5, 0.615, 1] } as const
+
+/**
+ * SCR-06 «Циферблат рождения» (§0.18): the dial of the time step opens
+ * into a flat instrument. Tilt 0 and flattening 1 turn the three orbits into
+ * concentric circles around the planet, which shrinks into the centre of the
+ * wheel (0.3 of its radius, never larger than on the hero). The hero's moon
+ * and lights recede to nothing on the way (bodyScale 0): only the bodies of
+ * the chart may stand on these rings.
+ */
+function creationFrame(base: SceneComposition, planet: PlanetAnchor, orbitOpacity: number): SceneComposition {
+  const wheel = planet.r / CREATION_RINGS.planet
+  return {
+    ...base,
+    planet,
+    coverage: 'free',
+    orbits: {
+      ...base.orbits,
+      center: { x: 0, y: 0 },
+      tiltDeg: 0,
+      flattening: 1,
+      radii: CREATION_RINGS.rings.map((ring) => (ring * wheel) / planet.r),
+      opacity: orbitOpacity,
+      backOverPlanet: 1,
+    },
+    bodyPhase: intakeLandscape.time.bodyPhase,
+    bodyScale: 0,
+    intensity: 0.9,
+    ground: 'scene',
+    groundReveal: 0,
+    edgeVeil: 1,
+    focusVeil: 1,
+  }
+}
+
+export interface CreationLayout {
+  /** Text beside the wheel (wide screens) or under it (tablets, phones). */
+  stacked: boolean
+  wheel: { x: number; y: number; r: number }
+  column: { left: number; width: number; top: number }
+}
+
+/** Room the axis labels need outside the zodiac ring. */
+const LABEL_ROOM = 40
+
+/**
+ * SCR-06 V2: the text and the wheel are one group. On wide screens the
+ * group is centred, so the gap between them stays proportional instead of
+ * growing with the screen; on tablets and phones the wheel takes the width
+ * above the text with a margin the axis labels fit into.
+ */
+export function creationLayout({ width: w, height: h }: Size): CreationLayout {
+  if (w / h >= 1.15 && w >= 900 && h >= 540) {
+    const columnWidth = Math.min(560, Math.max(360, w * 0.3))
+    const gap = Math.min(140, Math.max(56, w * 0.06)) + LABEL_ROOM
+    const margin = w * 0.03 + LABEL_ROOM
+    let r = Math.min(h * 0.41, w * 0.27)
+    let left = Math.max(w * 0.055, (w - (columnWidth + gap + 2 * r)) / 2)
+    const room = w - left - columnWidth - gap - margin
+    if (2 * r > room) {
+      left = w * 0.055
+      r = Math.max(160, (w - left - columnWidth - gap - margin) / 2)
+    }
+    const y = h * 0.51
+    return { stacked: false, wheel: { x: left + columnWidth + gap + r, y, r }, column: { left, width: columnWidth, top: 0 } }
+  }
+  // ASC and «0° Овна» stand outside the zodiac ring; they need sky of their own at the sides.
+  const margin = Math.max(58, w * 0.07)
+  const r = Math.min((w - 2 * margin) / 2, h * 0.27)
+  const top = 64 + 28
+  const x = w / 2
+  const left = w >= 600 ? x - r : 0
+  return { stacked: true, wheel: { x, y: top + r, r }, column: { left, width: w >= 600 ? 2 * r : w, top: top + 2 * r } }
+}
+
+function creationPlanet(viewport: Size): Circle {
+  const { wheel } = creationLayout(viewport)
+  return { x: wheel.x, y: wheel.y, r: wheel.r * CREATION_RINGS.planet }
+}
+
+// The anchors' numbers only matter where `fit` is unavailable (never in
+// practice); the frame is laid out by creationLayout. Orbits fade out: from
+// here the chart draws its own rings in depth (V2), the scene keeps the sky.
+const creation = {
+  landscape: creationFrame(heroLandscape, { x: 420, y: 436, r: 102, fromRight: true, fit: creationPlanet }, 0),
+  portrait: creationFrame(heroPortrait, { x: 0, y: 236, r: 47, fromRight: false, fromCenter: true, fit: creationPlanet }, 0),
+}
+
+/**
  * The hero and the intake steps are calibrated (V1.1, V1.2). The review
  * holds the last intake frame so leaving step 04 does not fly the camera
  * back to the hero, and access keeps the review's frame (SCR-04 Р-A2);
- * other screens keep the hero scene until their slices define their own
- * key frames.
+ * creation has its own frame (SCR-06 §0.18); other screens keep the hero
+ * scene until their slices define their own key frames.
  */
 export const compositions: Record<CompositionName, Record<SceneOrientation, SceneComposition>> = {
   hero,
@@ -237,7 +336,7 @@ export const compositions: Record<CompositionName, Record<SceneOrientation, Scen
   'intake.time': intakeTime,
   review: intakeTime,
   access: intakeTime,
-  creation: hero,
+  creation,
   result: hero,
   quiet: quieter(hero, 0.45),
 }

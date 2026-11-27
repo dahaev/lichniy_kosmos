@@ -20,6 +20,7 @@ export interface SceneSnapshot {
   intensity: number
   groundReveal: number
   edgeVeil: number
+  focusVeil: number
   /** Star field offset: stars travel 0.3 of the planet's travel, so they read as farther away. */
   stars: Point
 }
@@ -37,6 +38,7 @@ export function snapshotOf(frame: SceneFrame, composition: SceneComposition, ori
     intensity: composition.intensity,
     groundReveal: composition.groundReveal,
     edgeVeil: composition.edgeVeil,
+    focusVeil: composition.focusVeil ?? 0,
     stars: { x: (frame.planet.x - origin.x) * STAR_DEPTH, y: (frame.planet.y - origin.y) * STAR_DEPTH },
   }
 }
@@ -65,6 +67,7 @@ function blend(base: SceneSnapshot, a: SceneSnapshot, b: SceneSnapshot, t: numbe
     intensity: f(base.intensity, a.intensity, b.intensity),
     groundReveal: f(base.groundReveal, a.groundReveal, b.groundReveal),
     edgeVeil: f(base.edgeVeil, a.edgeVeil, b.edgeVeil),
+    focusVeil: f(base.focusVeil, a.focusVeil, b.focusVeil),
     stars: { x: f(base.stars.x, a.stars.x, b.stars.x), y: f(base.stars.y, a.stars.y, b.stars.y) },
   }
 }
