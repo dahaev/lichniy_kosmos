@@ -322,6 +322,16 @@ const creation = {
 }
 
 /**
+ * SCR-07 (Р-E10, C-E3): the result opens in the final frame of the creation,
+ * so the planet under the wheel does not move between the two screens; only
+ * the sky quietens behind the long read.
+ */
+const result = {
+  landscape: { ...creation.landscape, intensity: 0.8 },
+  portrait: { ...creation.portrait, intensity: 0.8 },
+}
+
+/**
  * The hero and the intake steps are calibrated (V1.1, V1.2). The review
  * holds the last intake frame so leaving step 04 does not fly the camera
  * back to the hero, and access keeps the review's frame (SCR-04 Р-A2);
@@ -337,6 +347,6 @@ export const compositions: Record<CompositionName, Record<SceneOrientation, Scen
   review: intakeTime,
   access: intakeTime,
   creation,
-  result: hero,
+  result,
   quiet: quieter(hero, 0.45),
 }

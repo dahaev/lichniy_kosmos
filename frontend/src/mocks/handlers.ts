@@ -112,7 +112,7 @@ function orderScenario(mode: string | null): OrdersScenario | null {
  * with the same suffixes) and `?order-chart=<known|range|unknown|polar|stellium>`
  * give an order its state and synthetic chart; `?order-flow=auto` moves it one
  * step along the happy path every third read; `?order-read=slow|error|rate-limited`
- * spoils the read itself.
+ * spoils the read itself; `?order-files=slow|error` spoils file downloads.
  */
 export const orderReadsMock = createOrderReadsMock(accessMock)
 
@@ -330,5 +330,28 @@ export const handlers = [
     if (mode === 'error') return problem(503, 'internal_error')
     const scenario: ReadScenario | null = mode === 'rate-limited' ? 'rate-limited' : null
     return readResponse(orderReadsMock.readReading({ id: params.id, ifNoneMatch: request.headers.get('if-none-match'), scenario }))
+  }),
+
+  /** Result files (SCR-07 Р-E9); `?order-files=error|slow` spoils the download only. */
+  http.get<{ id: string; kind: string }>('/api/v1/orders/:id/files/:kind', async ({ params }) => {
+    seedSession()
+    seedDevOrder()
+    const mode = devMode('order-files')
+    await delay(mode === 'slow' ? 2500 : 120)
+    if (mode === 'error') return problem(503, 'internal_error')
+    const outcome = orderReadsMock.readFile({ id: params.id, kind: params.kind, ifNoneMatch: null })
+    if (outcome.status !== 200) {
+      const headers = outcome.retryAfter ? { 'retry-after': String(outcome.retryAfter) } : {}
+      return problem(outcome.status, outcome.code, { detail: outcome.detail }, headers)
+    }
+    return new HttpResponse(outcome.body, {
+      status: 200,
+      headers: {
+        ...mockHeaders,
+        'Content-Type': outcome.type,
+        'Content-Disposition': `attachment; filename*=UTF-8''${outcome.filename}`,
+        'Cache-Control': 'private, no-store',
+      },
+    })
   }),
 ]

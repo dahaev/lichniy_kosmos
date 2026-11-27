@@ -41,16 +41,20 @@ test('API requests are served by the mock worker', async ({ page }) => {
   })
 })
 
-for (const [path, title] of [
-  ['/orders/demo', 'Ваш разбор'],
-  ['/legal/terms', 'Условия использования'],
-] as const) {
+for (const [path, title] of [['/legal/terms', 'Условия использования']] as const) {
   test(`route ${path} renders its placeholder`, async ({ page }) => {
     await page.goto(path)
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible()
     await expect(page).toHaveTitle(`${title} — Личный космос`)
   })
 }
+
+// SCR-07 replaced the stub of /orders/:id (its own cases: smoke/result.spec.ts).
+test('route /orders/demo is the result screen: without a session it asks to sign in', async ({ page }) => {
+  await page.goto('/orders/demo')
+  await expect(page.getByRole('heading', { level: 1, name: 'Нужно войти снова' })).toBeVisible()
+  await expect(page).toHaveTitle('Ваш разбор — Личный космос')
+})
 
 test('unknown path shows the not-found screen', async ({ page }) => {
   await page.goto('/no/such/page')

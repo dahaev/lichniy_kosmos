@@ -2,10 +2,18 @@ import type { components } from '@/api/schema'
 
 import type { AccessMock } from './access'
 import { chartFixture, type ChartFixtureName } from './chartFixtures'
+import { fileNames, fileTypes, readingText, syntheticIllustration, syntheticPdf } from './orderFiles'
 import { canonical } from './orders'
 import { canTransition, filesOf, generationOf, isReadingReady, states, SUPPORT_REFERENCE_PREFIX, type OrderState } from './orderStates'
+import { syntheticReading } from './readingFixture'
 
 type Schemas = components['schemas']
+
+const FILE_KINDS = ['txt', 'png', 'pdf'] as const satisfies readonly Schemas['OrderFileKind'][]
+
+function isFileKind(value: string): value is Schemas['OrderFileKind'] {
+  return (FILE_KINDS as readonly string[]).includes(value)
+}
 
 /**
  * Stand-in for `GET /api/v1/orders/{id}` and `GET /api/v1/orders/{id}/reading`
@@ -24,6 +32,7 @@ export const readDetails = {
   unauthenticated: 'Сессия закончилась. Введи код доступа ещё раз.',
   notFound: 'Разбор не найден.',
   readingNotReady: 'Текст разбора ещё не готов.',
+  fileNotReady: 'Файл ещё не готов.',
   rateLimited: 'Слишком много запросов. Подожди немного.',
 } as const
 
@@ -128,18 +137,7 @@ function orderProfile(profile: Schemas['Profile'], place: Schemas['Place']): Sch
   }
 }
 
-/** A placeholder text. It says so itself: it is neither a reading nor an interpretation. */
-function syntheticReading(): Schemas['Reading'] {
-  const text = 'Это синтетический текст для проверки контракта. Он не является разбором и не описывает карту.'
-  return {
-    schema_version: 'synthetic-reading-v0',
-    word_count: text.split(/\s+/).length * 2,
-    sections: [
-      { title: 'Синтетический раздел 1', text },
-      { title: 'Синтетический раздел 2', text },
-    ],
-  }
-}
+export type FileOutcome = { status: 200; body: Uint8Array; type: string; filename: string } | ReadProblem
 
 export function createOrderReadsMock(access: AccessMock, options: { now?: () => number; limit?: ReadLimit } = {}) {
   const now = options.now ?? Date.now
@@ -227,6 +225,17 @@ export function createOrderReadsMock(access: AccessMock, options: { now?: () => 
       if (!('state' in record)) return record
       if (!isReadingReady(record.state)) return problem(409, 'reading_not_ready', readDetails.readingNotReady)
       return conditional(input, syntheticReading())
+    },
+
+    /** `GET /api/v1/orders/{id}/files/{kind}`: only what `Order.files` reports as available. */
+    readFile(input: ReadInput & { kind: string }): FileOutcome {
+      const record = authorize(input)
+      if (!('state' in record)) return record
+      if (!isFileKind(input.kind)) return problem(404, 'not_found', readDetails.notFound)
+      if (filesOf(record.state)[input.kind] !== 'available') return problem(409, 'files_not_ready', readDetails.fileNotReady)
+      const body =
+        input.kind === 'png' ? syntheticIllustration() : input.kind === 'pdf' ? syntheticPdf() : new TextEncoder().encode(readingText(syntheticReading()))
+      return { status: 200, body, type: fileTypes[input.kind], filename: fileNames[input.kind] }
     },
 
     /** The server moves the order along; false when the move is not one of the allowed ones. */

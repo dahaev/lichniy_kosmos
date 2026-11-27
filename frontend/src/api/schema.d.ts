@@ -282,10 +282,44 @@ export interface paths {
          *     `GET /api/v1/orders/{id}`. Если текст ещё не принят — `409
          *     reading_not_ready` (заказ существует и читается, но ресурса пока нет).
          *
-         *     Контракт минимальный: состав разбора (вопросы, visual concept, символы,
-         *     версии схемы) уточняется вместе с SCR-07 и до этого не расширяется.
+         *     Состав — по ARCHITECTURE_MVP_v2 §13.5 и решению SCR-07 Р-E2: резюме,
+         *     восемь глав в фиксированном порядке, вопросы. Visual concept, символы и
+         *     ссылки на показатели карты остаются на сервере.
          */
         get: operations["getOrderReading"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/files/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Файл результата — текст, иллюстрация или PDF
+         * @description Выдача материалов заказа (§14). `txt` собирается из принятого текста при
+         *     каждом запросе, `png` — сохранённая иллюстрация, `pdf` собирается лениво
+         *     при первом запросе и кешируется на сервере; ни один вариант не вызывает
+         *     платных сервисов.
+         *
+         *     Готовность файла заранее видна в `Order.files`: запрос имеет смысл только
+         *     при `available`. Если файла ещё нет — `409 files_not_ready` (заказ
+         *     существует; клиент перечитывает заказ). PDF недоступен, пока нет текста и
+         *     иллюстрации.
+         *
+         *     Доступ, `404` и лимит частоты — как у `GET /api/v1/orders/{id}`. Ответ
+         *     `Cache-Control: private, no-store`; `Content-Disposition: attachment` с
+         *     именем файла, которое собирает сервер (клиент имя не задаёт). Страница
+         *     результата показывает иллюстрацию тем же ресурсом в `<img>`.
+         */
+        get: operations["getOrderFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -561,7 +595,7 @@ export interface components {
          *     `unavailable` — файл не ожидается в текущем состоянии заказа (например,
          *     пока генерация остановлена: `failed_retryable` или `needs_review` с
          *     `review`); это не окончательный отказ, состояние может смениться.
-         *     Скачивание — `GET …/files/{kind}` (позже).
+         *     Скачивание — `GET /api/v1/orders/{id}/files/{kind}`.
          */
         OrderFiles: {
             txt: components["schemas"]["FileAvailability"];
@@ -570,6 +604,11 @@ export interface components {
         };
         /** @enum {string} */
         FileAvailability: "available" | "pending" | "unavailable";
+        /**
+         * @description `txt` — текст разбора; `png` — иллюстрация 2:3; `pdf` — разбор целиком с картой и иллюстрацией
+         * @enum {string}
+         */
+        OrderFileKind: "txt" | "png" | "pdf";
         /**
          * @description Карта, рассчитанная сервером при создании заказа. Клиент не вычисляет
          *     знаки, интервалы, аспекты, дома и углы: он только показывает присланное.
@@ -724,16 +763,31 @@ export interface components {
          * @enum {string}
          */
         ChartWarningCode: "houses_unavailable" | "sign_boundary";
-        /** @description Минимальный контракт текста разбора; состав уточняется с SCR-07 */
+        /**
+         * @description Принятый текст разбора (§13.5, SCR-07 Р-E2). Неизменяем после принятия.
+         *     Все строки — простой текст без разметки и HTML; абзацы разделены пустой
+         *     строкой (`\n\n`). Клиент не интерпретирует текст как разметку.
+         */
         Reading: {
             schema_version: string;
             word_count: number;
+            /** @description Короткое резюме для первого экрана, 1–3 предложения */
+            summary: string;
+            /** @description Ровно восемь глав в порядке `ReadingSectionKey` */
             sections: components["schemas"]["ReadingSection"][];
+            /** @description Вопросы для размышления */
+            questions: string[];
         };
         ReadingSection: {
+            key: components["schemas"]["ReadingSectionKey"];
             title: string;
             text: string;
         };
+        /**
+         * @description Стабильный ключ главы; порядок перечисления — порядок глав
+         * @enum {string}
+         */
+        ReadingSectionKey: "overview" | "character" | "emotions" | "communication" | "relationships" | "work" | "challenges" | "integration";
         Problem: {
             type: string;
             title: string;
@@ -825,6 +879,8 @@ export interface components {
         ETag: string;
         /** @description Всегда `no-store` (§15.1); условные запросы клиент делает сам */
         CacheControlNoStore: "no-store";
+        /** @description Файлы результата не кешируются ни браузером, ни посредниками */
+        CacheControlPrivateNoStore: "private, no-store";
         /** @description Через сколько секунд можно повторить */
         RetryAfter: number;
     };
@@ -1297,6 +1353,52 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["OrderNotFound"];
             /** @description Текст ещё не принят (`reading_not_ready`); заказ существует */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getOrderFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Идентификатор заказа. Значение, не являющееся UUID, обрабатывается как
+                 *     несуществующий заказ (`404 not_found`), а не как ошибка запроса.
+                 */
+                id: components["parameters"]["OrderId"];
+                /** @description Вид файла; другое значение — `404 not_found` */
+                kind: components["schemas"]["OrderFileKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Содержимое файла */
+            200: {
+                headers: {
+                    /** @description `attachment; filename*=UTF-8''…` */
+                    "Content-Disposition": string;
+                    "Cache-Control": components["headers"]["CacheControlPrivateNoStore"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                    "image/png": string;
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["OrderNotFound"];
+            /** @description Файла пока нет (`files_not_ready`); заказ существует */
             409: {
                 headers: {
                     [name: string]: unknown;

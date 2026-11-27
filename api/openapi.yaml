@@ -1,14 +1,16 @@
 openapi: 3.1.0
 info:
   title: Личный космос 2.0 API
-  version: 0.4.0-6
+  version: 0.5.0-7
   description: |
     Контракт frontend/backend — единственный источник истины (ARCHITECTURE_MVP_v2 §15).
     Срез S0: служебные проверки и публичная конфигурация; V1.2: места; V2: проверка
     анкеты (`profile-checks`, пока только MSW-мок); 5: сессия и кодовый вход
     (`session`, `auth/code`, пока только MSW-мок); 6: создание заказа
     (`orders`, пока только MSW-мок; реальное создание закрыто `legal_ready`) и чтение
-    заказа (`GET /orders/{id}`, `GET /orders/{id}/reading`; SCR-06, пока только MSW-мок).
+    заказа (`GET /orders/{id}`, `GET /orders/{id}/reading`; SCR-06, пока только MSW-мок);
+    7: состав разбора и файлы результата (`GET /orders/{id}/files/{kind}`; SCR-07,
+    пока только MSW-мок).
     Эндпоинты домена добавляются в контракт до реализации и до MSW-моков (§16.6).
 
     Правила карты (орбисы, точность расчёта по интервалу времени, пограничные правила,
@@ -479,8 +481,9 @@ paths:
         `GET /api/v1/orders/{id}`. Если текст ещё не принят — `409
         reading_not_ready` (заказ существует и читается, но ресурса пока нет).
 
-        Контракт минимальный: состав разбора (вопросы, visual concept, символы,
-        версии схемы) уточняется вместе с SCR-07 и до этого не расширяется.
+        Состав — по ARCHITECTURE_MVP_v2 §13.5 и решению SCR-07 Р-E2: резюме,
+        восемь глав в фиксированном порядке, вопросы. Visual concept, символы и
+        ссылки на показатели карты остаются на сервере.
       parameters:
         - $ref: '#/components/parameters/OrderId'
         - $ref: '#/components/parameters/IfNoneMatch'
@@ -504,6 +507,73 @@ paths:
           $ref: '#/components/responses/OrderNotFound'
         '409':
           description: Текст ещё не принят (`reading_not_ready`); заказ существует
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        default:
+          $ref: '#/components/responses/Problem'
+
+  /api/v1/orders/{id}/files/{kind}:
+    get:
+      tags: [orders]
+      operationId: getOrderFile
+      summary: Файл результата — текст, иллюстрация или PDF
+      description: |
+        Выдача материалов заказа (§14). `txt` собирается из принятого текста при
+        каждом запросе, `png` — сохранённая иллюстрация, `pdf` собирается лениво
+        при первом запросе и кешируется на сервере; ни один вариант не вызывает
+        платных сервисов.
+
+        Готовность файла заранее видна в `Order.files`: запрос имеет смысл только
+        при `available`. Если файла ещё нет — `409 files_not_ready` (заказ
+        существует; клиент перечитывает заказ). PDF недоступен, пока нет текста и
+        иллюстрации.
+
+        Доступ, `404` и лимит частоты — как у `GET /api/v1/orders/{id}`. Ответ
+        `Cache-Control: private, no-store`; `Content-Disposition: attachment` с
+        именем файла, которое собирает сервер (клиент имя не задаёт). Страница
+        результата показывает иллюстрацию тем же ресурсом в `<img>`.
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+        - name: kind
+          in: path
+          required: true
+          description: Вид файла; другое значение — `404 not_found`
+          schema:
+            $ref: '#/components/schemas/OrderFileKind'
+      responses:
+        '200':
+          description: Содержимое файла
+          headers:
+            Content-Disposition:
+              required: true
+              description: '`attachment; filename*=UTF-8''''…`'
+              schema:
+                type: string
+            Cache-Control:
+              $ref: '#/components/headers/CacheControlPrivateNoStore'
+          content:
+            text/plain:
+              schema:
+                type: string
+                description: '`txt`: UTF-8, абзацы через пустую строку'
+            image/png:
+              schema:
+                type: string
+                format: binary
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/OrderNotFound'
+        '409':
+          description: Файла пока нет (`files_not_ready`); заказ существует
           content:
             application/problem+json:
               schema:
@@ -545,6 +615,12 @@ components:
       schema:
         type: string
         enum: [no-store]
+    CacheControlPrivateNoStore:
+      required: true
+      description: Файлы результата не кешируются ни браузером, ни посредниками
+      schema:
+        type: string
+        enum: ['private, no-store']
     RetryAfter:
       description: Через сколько секунд можно повторить
       schema:
@@ -1038,7 +1114,7 @@ components:
         `unavailable` — файл не ожидается в текущем состоянии заказа (например,
         пока генерация остановлена: `failed_retryable` или `needs_review` с
         `review`); это не окончательный отказ, состояние может смениться.
-        Скачивание — `GET …/files/{kind}` (позже).
+        Скачивание — `GET /api/v1/orders/{id}/files/{kind}`.
       required: [txt, png, pdf]
       properties:
         txt:
@@ -1051,6 +1127,11 @@ components:
     FileAvailability:
       type: string
       enum: [available, pending, unavailable]
+
+    OrderFileKind:
+      type: string
+      description: '`txt` — текст разбора; `png` — иллюстрация 2:3; `pdf` — разбор целиком с картой и иллюстрацией'
+      enum: [txt, png, pdf]
 
     Chart:
       type: object
@@ -1290,8 +1371,11 @@ components:
     Reading:
       type: object
       additionalProperties: false
-      description: Минимальный контракт текста разбора; состав уточняется с SCR-07
-      required: [schema_version, word_count, sections]
+      description: |
+        Принятый текст разбора (§13.5, SCR-07 Р-E2). Неизменяем после принятия.
+        Все строки — простой текст без разметки и HTML; абзацы разделены пустой
+        строкой (`\n\n`). Клиент не интерпретирует текст как разметку.
+      required: [schema_version, word_count, summary, sections, questions]
       properties:
         schema_version:
           type: string
@@ -1299,21 +1383,44 @@ components:
         word_count:
           type: integer
           minimum: 0
+        summary:
+          type: string
+          minLength: 1
+          description: Короткое резюме для первого экрана, 1–3 предложения
         sections:
           type: array
-          minItems: 1
+          description: Ровно восемь глав в порядке `ReadingSectionKey`
+          minItems: 8
+          maxItems: 8
           items:
             $ref: '#/components/schemas/ReadingSection'
+        questions:
+          type: array
+          description: Вопросы для размышления
+          minItems: 5
+          maxItems: 8
+          items:
+            type: string
+            minLength: 1
 
     ReadingSection:
       type: object
       additionalProperties: false
-      required: [title, text]
+      required: [key, title, text]
       properties:
+        key:
+          $ref: '#/components/schemas/ReadingSectionKey'
         title:
           type: string
+          minLength: 1
         text:
           type: string
+          minLength: 1
+
+    ReadingSectionKey:
+      type: string
+      description: Стабильный ключ главы; порядок перечисления — порядок глав
+      enum: [overview, character, emotions, communication, relationships, work, challenges, integration]
 
     Problem:
       type: object
