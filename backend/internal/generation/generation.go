@@ -1,6 +1,8 @@
-// Package generation owns AI generation jobs and steps. This slice has the
-// queue entry (Enqueue) and the computed order status (Status, ARCH §13.6);
-// the worker, reservations and MockProvider arrive in slice 8.
+// Package generation owns AI generation jobs and steps: the queue entry
+// (Enqueue), the computed order status (§13.6), the worker with paid-call
+// reservations and recovery (§13.3), the provider interface (§13.9), the
+// text validator (§13.5) and the owner operations (§13.8). MockProvider
+// lives in providers/mock.
 //
 // generation never reads orders, access or results: orders hands it an
 // input snapshot inside the order transaction (§5.1a).

@@ -9,10 +9,16 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/dahaev/lichniy_kosmos/backend/internal/access"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/artifacts"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/astro/ephemeris"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/generation"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/generation/providers/mock"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/httpapi"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/identity"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/intake"
@@ -28,7 +34,8 @@ import (
 var errPendingMigrations = errors.New("database schema has pending migrations")
 
 // Serve runs the HTTP API until ctx is cancelled, then shuts down gracefully.
-func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+// withWorker also runs the generation worker in the same process (ARCH §3).
+func Serve(ctx context.Context, cfg config.Config, log *slog.Logger, withWorker bool) error {
 	pool, err := postgres.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
 	if err != nil {
 		return err
@@ -55,6 +62,10 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	eph, err := ephemeris.New()
 	if err != nil {
 		return fmt.Errorf("ephemeris: %w", err)
+	}
+	blobs, err := artifacts.NewBlobStore(cfg.BlobDir)
+	if err != nil {
+		return err
 	}
 	accessSvc := access.NewService(pool, keys, time.Now)
 	ordersSvc := orders.NewService(pool, checker, eph, orders.Config{
@@ -98,7 +109,7 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		Access:           accessSvc,
 		CodeLogin:        cfg.FeatureCodeLogin,
 		Orders:           ordersSvc,
-		Results:          results.NewService(ordersSvc, pool),
+		Results:          results.NewService(ordersSvc, pool, blobs),
 		Cookie:           httpapi.CookieConfig{Secure: cfg.CookieSecure},
 		CodeLimit:        ratelimit.NewStore(pool, time.Now),
 		OrderCreateLimit: ratelimit.New(30, time.Minute, time.Now),
@@ -115,6 +126,20 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelError),
+	}
+
+	workerDone := make(chan struct{})
+	if withWorker {
+		worker, err := newWorker(cfg, pool, blobs, log)
+		if err != nil {
+			return err
+		}
+		go func() {
+			defer close(workerDone)
+			worker.Run(ctx)
+		}()
+	} else {
+		close(workerDone)
 	}
 
 	serveErr := make(chan error, 1)
@@ -138,7 +163,56 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		return fmt.Errorf("http shutdown: %w", err)
 	}
+	select {
+	case <-workerDone:
+	case <-shutdownCtx.Done():
+		log.Warn("generation worker did not stop in time; its lease will be recovered")
+	}
 	return nil
+}
+
+// Work runs only the generation worker (`cosmos worker`).
+func Work(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	blobs, err := artifacts.NewBlobStore(cfg.BlobDir)
+	if err != nil {
+		return err
+	}
+	worker, err := newWorker(cfg, pool, blobs, log)
+	if err != nil {
+		return err
+	}
+	worker.Run(ctx)
+	return nil
+}
+
+// newWorker selects the provider by configuration (decision 42).
+func newWorker(cfg config.Config, pool *pgxpool.Pool, blobs *artifacts.BlobStore, log *slog.Logger) (*generation.Worker, error) {
+	if cfg.GenerationProvider != config.ProviderMock {
+		return nil, errors.New("generation worker: COSMOS_GENERATION_PROVIDER is not set (only mock exists before slice 9)")
+	}
+	provider, err := mock.New(mock.Config{
+		Scenario: cfg.MockScenario, ReadingDelay: cfg.MockReadingDelay, IllustrationDelay: cfg.MockIllustrationDelay,
+	})
+	if err != nil {
+		return nil, err
+	}
+	log.Info("generation provider", slog.String("provider", "mock"), slog.String("scenario", cfg.MockScenario),
+		slog.Duration("reading_delay", cfg.MockReadingDelay), slog.Duration("illustration_delay", cfg.MockIllustrationDelay))
+	host, _ := os.Hostname()
+	callTimeout := max(cfg.MockReadingDelay, cfg.MockIllustrationDelay) + time.Minute
+	return generation.NewWorker(pool, provider, blobs, generation.WorkerConfig{
+		Owner:        fmt.Sprintf("%s/%d", host, os.Getpid()),
+		CallTimeout:  callTimeout,
+		LeaseMargin:  30 * time.Second,
+		Poll:         time.Second,
+		RetryPause:   10 * time.Second,
+		RecoverEvery: time.Minute,
+	}, time.Now, log.With(slog.String("role", "worker"))), nil
 }
 
 // warnIfNoPlaces makes an empty directory visible at start: search then

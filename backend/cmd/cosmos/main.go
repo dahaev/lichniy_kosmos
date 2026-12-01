@@ -1,5 +1,5 @@
 // Command cosmos is the single binary of Личный космос 2.0. Roles are selected
-// by subcommand; worker arrives with slice 8.
+// by subcommand.
 package main
 
 import (
@@ -37,7 +37,7 @@ func run(args []string) int {
 	case "version":
 		fmt.Println(version)
 		return 0
-	case "serve", "migrate", "places", "admin":
+	case "serve", "worker", "migrate", "places", "admin":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", args[0])
 		usage(os.Stderr)
@@ -57,13 +57,25 @@ func run(args []string) int {
 
 	switch args[0] {
 	case "serve":
-		err = app.Serve(ctx, cfg, log)
+		withWorker := false
+		for _, a := range args[1:] {
+			switch a {
+			case "--with-worker":
+				withWorker = true
+			default:
+				fmt.Fprintf(os.Stderr, "unknown serve flag %q\n", a)
+				return 2
+			}
+		}
+		err = app.Serve(ctx, cfg, log, withWorker)
+	case "worker":
+		err = app.Work(ctx, cfg, log)
 	case "migrate":
 		err = app.Migrate(ctx, cfg, os.Stdout, args[1:])
 	case "places":
 		err = app.ImportPlaces(ctx, cfg, os.Stdout, args[1:])
 	case "admin":
-		err = app.AdminCodes(ctx, cfg, os.Stdout, args[1:])
+		err = app.Admin(ctx, cfg, os.Stdout, args[1:])
 	}
 	if err != nil {
 		log.Error("command failed", slog.String("command", args[0]), slog.Any("error", err))
@@ -76,11 +88,13 @@ func usage(w io.Writer) {
 	fmt.Fprint(w, `Usage: cosmos <command>
 
 Commands:
-  serve            run the HTTP API
+  serve [--with-worker]  run the HTTP API (and the generation worker)
+  worker           run only the generation worker
   migrate up       apply pending database migrations
   migrate status   list migrations and their state
   places import DIR  replace the place directory with a GeoNames dump in DIR
   admin codes …    owner code operations (create, issue, export, block, dev)
+  admin generation …  review-list, requeue, resume-paused (ARCH §13.8)
   version          print build version
 
 Configuration is read from COSMOS_* environment variables (see .env.example).

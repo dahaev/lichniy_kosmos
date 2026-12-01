@@ -77,6 +77,10 @@ func NewHandler(opts Options) http.Handler {
 		if opts.Results != nil {
 			mux.HandleFunc("GET /api/v1/orders/{id}", sessionKeyed(opts.OrderReadLimit, opts.Cookie, opts.TrustProxy,
 				handleGetOrder(s, opts.Results)))
+			mux.HandleFunc("GET /api/v1/orders/{id}/reading", sessionKeyed(opts.OrderReadLimit, opts.Cookie, opts.TrustProxy,
+				handleGetReading(s, opts.Results)))
+			mux.HandleFunc("GET /api/v1/orders/{id}/files/{kind}", sessionKeyed(opts.OrderReadLimit, opts.Cookie, opts.TrustProxy,
+				handleGetFile(s, opts.Results)))
 		}
 	}
 

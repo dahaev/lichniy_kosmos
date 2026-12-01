@@ -133,7 +133,30 @@ func (f *fakeOrders) Create(_ context.Context, req orders.CreateRequest) (orders
 }
 
 type fakeViewer struct {
-	view results.OrderView
+	view    results.OrderView
+	reading *results.Reading
+	files   map[string]results.File
+}
+
+func (f fakeViewer) Reading(ctx context.Context, orderID, entitlementID string) (results.Reading, error) {
+	if _, err := f.Order(ctx, orderID, entitlementID); err != nil {
+		return results.Reading{}, err
+	}
+	if f.reading == nil {
+		return results.Reading{}, results.ErrReadingNotReady
+	}
+	return *f.reading, nil
+}
+
+func (f fakeViewer) File(ctx context.Context, orderID, entitlementID, kind string) (results.File, error) {
+	if _, err := f.Order(ctx, orderID, entitlementID); err != nil {
+		return results.File{}, err
+	}
+	file, ok := f.files[kind]
+	if !ok {
+		return results.File{}, results.ErrFileNotReady
+	}
+	return file, nil
 }
 
 func (f fakeViewer) Order(_ context.Context, orderID, entitlementID string) (results.OrderView, error) {
@@ -169,6 +192,11 @@ type stand struct {
 
 func newStand(t *testing.T) stand {
 	t.Helper()
+	return newStandWith(t, nil, nil)
+}
+
+func newStandWith(t *testing.T, reading *results.Reading, files map[string]results.File) stand {
+	t.Helper()
 	acc, ord := newFakeAccess(), &fakeOrders{}
 	view := results.OrderView{
 		Order: orders.Order{ID: "0193a1b2-0000-7000-8000-0000000d0002", CreatedAt: time.Now(), Name: "Анна", BirthDate: "1990-03-12",
@@ -180,7 +208,7 @@ func newStand(t *testing.T) stand {
 		access: acc, orders: ord,
 		h: NewHandler(Options{
 			Logger: discardLogger(), Public: PublicConfig{Environment: "test"},
-			Sessions: &fakeSessions{}, Access: acc, CodeLogin: true, Orders: ord, Results: fakeViewer{view: view},
+			Sessions: &fakeSessions{}, Access: acc, CodeLogin: true, Orders: ord, Results: fakeViewer{view: view, reading: reading, files: files},
 			Cookie: CookieConfig{Secure: true}, AllowedOrigins: []string{"https://cosmos.test"},
 		}),
 	}
@@ -424,5 +452,78 @@ func TestOriginGuard(t *testing.T) {
 		header: map[string]string{"Content-Type": "application/x-www-form-urlencoded"}})
 	if rec.Code != 400 {
 		t.Errorf("form post: %d", rec.Code)
+	}
+}
+
+func TestReadingAndFileEndpoints(t *testing.T) {
+	router := contractRouter(t)
+	const id = "0193a1b2-0000-7000-8000-0000000d0002"
+	reading := &results.Reading{SchemaVersion: "reading/1", WordCount: 42, Summary: "Резюме.",
+		Questions: []string{"Один?", "Два?", "Три?", "Четыре?", "Пять?"}}
+	for _, key := range generation.SectionKeys {
+		reading.Sections = append(reading.Sections, generation.ClientSection{Key: key, Title: "Глава", Text: "Первый абзац.\n\nВторой абзац."})
+	}
+	png := []byte("\x89PNG\r\n\x1a\n")
+	ready := newStandWith(t, reading, map[string]results.File{
+		"txt": {Name: "razbor.txt", ContentType: "text/plain; charset=utf-8", Body: []byte("Резюме.\n")},
+		"png": {Name: "illyustraciya.png", ContentType: "image/png", Body: png},
+	})
+	waiting := newStand(t)
+
+	for _, s := range []stand{ready, waiting} {
+		req, rec := s.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/reading"})
+		checkContract(t, router, req, rec)
+		if rec.Code != 401 {
+			t.Fatalf("no session: %d", rec.Code)
+		}
+	}
+	_, rec := waiting.do(t, call{method: "POST", path: "/api/v1/auth/code", body: login(codeAvailable, false)})
+	tkWaiting := sessionCookie(t, rec)
+	_, rec = ready.do(t, call{method: "POST", path: "/api/v1/auth/code", body: login(codeAvailable, false)})
+	tk := sessionCookie(t, rec)
+
+	req, rec := waiting.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/reading", cookie: tkWaiting})
+	checkContract(t, router, req, rec)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "reading_not_ready") {
+		t.Fatalf("not ready: %d %s", rec.Code, rec.Body.String())
+	}
+	req, rec = waiting.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/files/png", cookie: tkWaiting})
+	checkContract(t, router, req, rec)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "files_not_ready") {
+		t.Fatalf("png not ready: %d %s", rec.Code, rec.Body.String())
+	}
+
+	req, rec = ready.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/reading", cookie: tk})
+	checkContract(t, router, req, rec)
+	etag := rec.Header().Get("ETag")
+	if rec.Code != 200 || !strings.HasPrefix(etag, `W/"`) || rec.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("reading: %d %q %s", rec.Code, etag, rec.Body.String())
+	}
+	req, rec = ready.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/reading", cookie: tk,
+		header: map[string]string{"If-None-Match": etag}})
+	checkContract(t, router, req, rec)
+	if rec.Code != 304 {
+		t.Errorf("conditional reading: %d", rec.Code)
+	}
+
+	for kind, wantType := range map[string]string{"txt": "text/plain; charset=utf-8", "png": "image/png"} {
+		req, rec = ready.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/files/" + kind, cookie: tk})
+		checkContract(t, router, req, rec)
+		h := rec.Header()
+		if rec.Code != 200 || h.Get("Content-Type") != wantType || h.Get("Cache-Control") != "private, no-store" ||
+			!strings.HasPrefix(h.Get("Content-Disposition"), "attachment; filename*=UTF-8''") {
+			t.Errorf("%s: %d %v", kind, rec.Code, h)
+		}
+	}
+	req, rec = ready.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/files/pdf", cookie: tk})
+	checkContract(t, router, req, rec)
+	if rec.Code != 409 {
+		t.Errorf("pdf before slice 10: %d", rec.Code)
+	}
+	for _, p := range []string{"/api/v1/orders/" + id + "/files/doc", "/api/v1/orders/" + orderSpent + "/reading", "/api/v1/orders/" + orderSpent + "/files/txt"} {
+		_, rec = ready.do(t, call{method: "GET", path: p, cookie: tk})
+		if rec.Code != 404 {
+			t.Errorf("%s: %d", p, rec.Code)
+		}
 	}
 }

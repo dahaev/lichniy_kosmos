@@ -168,3 +168,31 @@ func TestLoadCreationGate(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadGeneration(t *testing.T) {
+	base := map[string]string{"COSMOS_DATABASE_URL": "postgres://localhost/cosmos"}
+	cfg, err := Load(env(base))
+	if err != nil || cfg.GenerationProvider != ProviderNone || cfg.MockScenario != "success" || cfg.BlobDir == "" {
+		t.Fatalf("defaults: %+v %v", cfg, err)
+	}
+	local := map[string]string{"COSMOS_DATABASE_URL": "postgres://localhost/cosmos", "COSMOS_GENERATION_PROVIDER": "mock",
+		"COSMOS_MOCK_SCENARIO": "paused", "COSMOS_MOCK_READING_DELAY": "0s", "COSMOS_MOCK_ILLUSTRATION_DELAY": "90s"}
+	cfg, err = Load(env(local))
+	if err != nil || cfg.MockScenario != "paused" || cfg.MockReadingDelay != 0 || cfg.MockIllustrationDelay.Seconds() != 90 {
+		t.Fatalf("local mock: %+v %v", cfg, err)
+	}
+	for name, extra := range map[string]map[string]string{
+		"mock in production": {"COSMOS_ENV": "production", "COSMOS_GENERATION_PROVIDER": "mock", "COSMOS_ALLOWED_ORIGINS": "https://x"},
+		"unknown provider":   {"COSMOS_GENERATION_PROVIDER": "claude"},
+		"unknown scenario":   {"COSMOS_MOCK_SCENARIO": "slow"},
+		"negative delay":     {"COSMOS_MOCK_READING_DELAY": "-1s"},
+	} {
+		e := map[string]string{"COSMOS_DATABASE_URL": "postgres://localhost/cosmos"}
+		for k, v := range extra {
+			e[k] = v
+		}
+		if _, err := Load(env(e)); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}

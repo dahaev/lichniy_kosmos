@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,7 +65,28 @@ type Config struct {
 	// AllowedOrigins is the Origin allow list for state-changing calls
 	// (§9.4); required outside local and test.
 	AllowedOrigins []string
+
+	// Generation (ARCH §13.9). GenerationProvider is "" (no worker calls)
+	// or "mock"; mock is refused in staging and production (decision 43).
+	GenerationProvider string
+	// BlobDir is the local blob volume: illustrations and raw provider
+	// responses (§14).
+	BlobDir string
+	// MockScenario and the mock delays drive MockProvider in local and test
+	// stands without code changes.
+	MockScenario          string
+	MockReadingDelay      time.Duration
+	MockIllustrationDelay time.Duration
 }
+
+// Generation providers.
+const (
+	ProviderNone = ""
+	ProviderMock = "mock"
+)
+
+// MockScenarios lists the MockProvider scenarios (§13.9, decision 43).
+var MockScenarios = []string{"success", "rate_limited", "retryable", "paused", "uncertain", "invalid", "short", "short_once"}
 
 // Load reads configuration through getenv (os.Getenv in production, a map in tests).
 // All problems are reported together so a misconfigured deploy fails once, loudly.
@@ -77,6 +99,12 @@ func Load(getenv func(string) string) (Config, error) {
 		DBMaxConns:      10,
 		ShutdownTimeout: 30 * time.Second,
 		ReadyTimeout:    2 * time.Second,
+
+		GenerationProvider:    strings.TrimSpace(getenv("COSMOS_GENERATION_PROVIDER")),
+		BlobDir:               valueOr(getenv, "COSMOS_BLOB_DIR", "var/blobs"),
+		MockScenario:          valueOr(getenv, "COSMOS_MOCK_SCENARIO", "success"),
+		MockReadingDelay:      8 * time.Second,
+		MockIllustrationDelay: 5 * time.Second,
 	}
 
 	var errs []error
@@ -173,6 +201,37 @@ func Load(getenv func(string) string) (Config, error) {
 		parsed, err := time.ParseDuration(v)
 		if err != nil || parsed <= 0 {
 			errs = append(errs, fmt.Errorf("%s: want positive duration, got %q", d.key, v))
+			continue
+		}
+		*d.dst = parsed
+	}
+
+	switch cfg.GenerationProvider {
+	case ProviderNone:
+	case ProviderMock:
+		if cfg.Env == EnvStaging || cfg.Env == EnvProduction {
+			errs = append(errs, errors.New("COSMOS_GENERATION_PROVIDER: mock is available only in local and test"))
+		}
+	default:
+		errs = append(errs, fmt.Errorf("COSMOS_GENERATION_PROVIDER: want empty or mock, got %q", cfg.GenerationProvider))
+	}
+	if !slices.Contains(MockScenarios, cfg.MockScenario) {
+		errs = append(errs, fmt.Errorf("COSMOS_MOCK_SCENARIO: want one of %s, got %q", strings.Join(MockScenarios, ", "), cfg.MockScenario))
+	}
+	for _, d := range []struct {
+		key string
+		dst *time.Duration
+	}{
+		{key: "COSMOS_MOCK_READING_DELAY", dst: &cfg.MockReadingDelay},
+		{key: "COSMOS_MOCK_ILLUSTRATION_DELAY", dst: &cfg.MockIllustrationDelay},
+	} {
+		v := strings.TrimSpace(getenv(d.key))
+		if v == "" {
+			continue
+		}
+		parsed, err := time.ParseDuration(v)
+		if err != nil || parsed < 0 || parsed > 10*time.Minute {
+			errs = append(errs, fmt.Errorf("%s: want duration from 0s to 10m, got %q", d.key, v))
 			continue
 		}
 		*d.dst = parsed

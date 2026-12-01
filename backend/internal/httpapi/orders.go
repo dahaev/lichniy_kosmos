@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"time"
 
 	"github.com/dahaev/lichniy_kosmos/backend/internal/intake"
@@ -25,6 +26,8 @@ const (
 	codeConsentOutdated      = "consent_outdated"
 	codeIdempotencyKeyReused = "idempotency_key_reused"
 	codeCalculationFailed    = "calculation_failed"
+	codeReadingNotReady      = "reading_not_ready"
+	codeFilesNotReady        = "files_not_ready"
 )
 
 // OrderCreator creates orders; orders.Service satisfies it.
@@ -32,9 +35,12 @@ type OrderCreator interface {
 	Create(ctx context.Context, req orders.CreateRequest) (orders.Created, error)
 }
 
-// OrderViewer reads the client view of an order; results.Service satisfies it.
+// OrderViewer reads the client view of an order, its accepted text and its
+// files; results.Service satisfies it.
 type OrderViewer interface {
 	Order(ctx context.Context, orderID, entitlementID string) (results.OrderView, error)
+	Reading(ctx context.Context, orderID, entitlementID string) (results.Reading, error)
+	File(ctx context.Context, orderID, entitlementID, kind string) (results.File, error)
 }
 
 var idempotencyKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,80}$`)
@@ -207,23 +213,97 @@ func handleGetOrder(s *sessions, viewer OrderViewer) http.HandlerFunc {
 			internalError(w, r, s.log, "order read failed", err)
 			return
 		}
-		body, err := json.Marshal(toOrderDTO(view))
-		if err != nil {
-			internalError(w, r, s.log, "order encode failed", err)
+		writeTagged(w, r, s, toOrderDTO(view))
+	}
+}
+
+// writeTagged writes a JSON representation with a weak ETag and answers
+// 304 to a matching If-None-Match (§15.1).
+func writeTagged(w http.ResponseWriter, r *http.Request, s *sessions, v any) {
+	body, err := json.Marshal(v)
+	if err != nil {
+		internalError(w, r, s.log, "response encode failed", err)
+		return
+	}
+	sum := sha256.Sum256(body)
+	etag := `W/"` + hex.EncodeToString(sum[:12]) + `"`
+	h := w.Header()
+	h.Set("ETag", etag)
+	h.Set("Vary", "Cookie")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	h.Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(append(body, '\n'))
+}
+
+// owner resolves the session of an order read; false when the response is written.
+func owner(w http.ResponseWriter, r *http.Request, s *sessions) (string, bool) {
+	p, ok, err := s.resolve(r)
+	if err != nil {
+		internalError(w, r, s.log, "session resolve failed", err)
+		return "", false
+	}
+	if !ok {
+		writeProblem(w, r, http.StatusUnauthorized, codeUnauthenticated, detailUnauthenticated)
+		return "", false
+	}
+	return p.entitlement.ID, true
+}
+
+func handleGetReading(s *sessions, viewer OrderViewer) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		entitlementID, ok := owner(w, r, s)
+		if !ok {
 			return
 		}
-		sum := sha256.Sum256(body)
-		etag := `W/"` + hex.EncodeToString(sum[:12]) + `"`
+		reading, err := viewer.Reading(r.Context(), r.PathValue("id"), entitlementID)
+		switch {
+		case err == nil:
+			writeTagged(w, r, s, reading)
+		case errors.Is(err, orders.ErrNotFound):
+			writeProblem(w, r, http.StatusNotFound, codeNotFound, "Заказ не найден.")
+		case errors.Is(err, results.ErrReadingNotReady):
+			writeProblem(w, r, http.StatusConflict, codeReadingNotReady, "Текст разбора ещё готовится.")
+		default:
+			internalError(w, r, s.log, "reading read failed", err)
+		}
+	}
+}
+
+func handleGetFile(s *sessions, viewer OrderViewer) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		entitlementID, ok := owner(w, r, s)
+		if !ok {
+			return
+		}
+		kind := r.PathValue("kind")
+		if kind != results.KindTXT && kind != results.KindPNG && kind != results.KindPDF {
+			writeProblem(w, r, http.StatusNotFound, codeNotFound, "Ресурс не найден.")
+			return
+		}
+		f, err := viewer.File(r.Context(), r.PathValue("id"), entitlementID, kind)
+		switch {
+		case err == nil:
+		case errors.Is(err, orders.ErrNotFound):
+			writeProblem(w, r, http.StatusNotFound, codeNotFound, "Заказ не найден.")
+			return
+		case errors.Is(err, results.ErrFileNotReady):
+			writeProblem(w, r, http.StatusConflict, codeFilesNotReady, "Файл ещё не готов.")
+			return
+		default:
+			internalError(w, r, s.log, "file read failed", err)
+			return
+		}
 		h := w.Header()
-		h.Set("ETag", etag)
-		h.Set("Vary", "Cookie")
-		if r.Header.Get("If-None-Match") == etag {
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
-		h.Set("Content-Type", "application/json; charset=utf-8")
+		h.Set("Content-Type", f.ContentType)
+		h.Set("Content-Disposition", "attachment; filename*=UTF-8''"+f.Name)
+		h.Set("Cache-Control", "private, no-store")
+		h.Set("Content-Length", strconv.Itoa(len(f.Body)))
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(append(body, '\n'))
+		_, _ = w.Write(f.Body)
 	}
 }
 

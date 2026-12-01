@@ -69,10 +69,14 @@ places-import: ## Replace the dev place directory with the dump in $(GEONAMES_DI
 	cd backend && go run ./cmd/cosmos places import $(abspath $(GEONAMES_DIR))
 
 .PHONY: run
-run: ## Run the API server against the dev database
-	cd backend && go run ./cmd/cosmos serve
+run: ## Run the API server and the generation worker (MockProvider) against the dev database
+	cd backend && go run ./cmd/cosmos serve --with-worker
 
 N ?= 3
+
+.PHONY: gen-review
+gen-review: ## List stopped generation steps (failed_retryable, needs_review, paused)
+	@cd backend && go run ./cmd/cosmos admin generation review-list
 
 .PHONY: dev-codes
 dev-codes: ## Issue N test activation codes in the dev database and print them (local only)
