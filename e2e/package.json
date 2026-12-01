@@ -11,7 +11,8 @@
     "reference": "node visual/derive-reference.mjs",
     "typecheck": "tsc --noEmit",
     "install-browsers": "playwright install chromium",
-    "test:prod": "playwright test -c playwright.prod.config.ts"
+    "test:prod": "playwright test -c playwright.prod.config.ts",
+    "test:integration": "playwright test -c playwright.integration.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

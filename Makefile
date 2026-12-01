@@ -50,6 +50,24 @@ migrate: ## Apply migrations to the dev database
 migrate-status: ## Show migration status of the dev database
 	cd backend && go run ./cmd/cosmos migrate status
 
+GEONAMES_DIR ?= .data/geonames
+GEONAMES_URL := https://download.geonames.org/export/dump
+
+.PHONY: places-sample
+places-sample: ## Load the small sample place directory (tests, quick start)
+	cd backend && go run ./cmd/cosmos places import testdata/geonames
+
+.PHONY: places-download
+places-download: ## Download the GeoNames dump (~400 MB unpacked) into $(GEONAMES_DIR)
+	mkdir -p $(GEONAMES_DIR)
+	cd $(GEONAMES_DIR) && for f in cities500.zip alternateNamesV2.zip; do \
+		curl -fSLO --retry 3 "$(GEONAMES_URL)/$$f" && unzip -oq "$$f" && rm "$$f" || exit 1; done
+	cd $(GEONAMES_DIR) && curl -fSLO --retry 3 "$(GEONAMES_URL)/admin1CodesASCII.txt" && curl -fSLO --retry 3 "$(GEONAMES_URL)/countryInfo.txt"
+
+.PHONY: places-import
+places-import: ## Replace the dev place directory with the dump in $(GEONAMES_DIR)
+	cd backend && go run ./cmd/cosmos places import $(abspath $(GEONAMES_DIR))
+
 .PHONY: run
 run: ## Run the API server against the dev database
 	cd backend && go run ./cmd/cosmos serve
@@ -57,6 +75,10 @@ run: ## Run the API server against the dev database
 .PHONY: fe-dev
 fe-dev: ## Vite dev server with MSW mocks (no backend needed)
 	cd frontend && npm run dev
+
+.PHONY: fe-dev-intake
+fe-dev-intake: ## Vite: real places and profile checks via the backend, the rest on MSW
+	cd frontend && npm run dev:intake
 
 .PHONY: fe-dev-api
 fe-dev-api: ## Vite dev server proxying to the real backend

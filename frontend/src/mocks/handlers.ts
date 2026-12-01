@@ -1,4 +1,4 @@
-import { delay, http, HttpResponse } from 'msw'
+import { bypass, delay, http, HttpResponse } from 'msw'
 
 import { MOCK_HEADER } from '@/api/client'
 import type { components } from '@/api/schema'
@@ -9,7 +9,7 @@ import { publicConfig, testCreationConfig } from './fixtures'
 import { createOrderReadsMock, type ReadOutcome, type ReadScenario } from './orderReads'
 import { nextHappyState, parseState } from './orderStates'
 import { createOrdersMock, type OrdersFault, type OrdersScenario } from './orders'
-import { places, searchPlaces } from './places'
+import { places, rememberPlaces, searchPlaces } from './places'
 import { checkProfile } from './profileChecks'
 
 type Schemas = components['schemas']
@@ -214,6 +214,23 @@ function problem(
  * generated schema, so contract drift fails `vue-tsc`. A path is added to the
  * contract first, then mocked here (ARCHITECTURE_MVP_v2 §16.6).
  */
+/**
+ * `VITE_API_REAL=intake` (npm run dev:intake): places and profile checks go
+ * to the real backend through the Vite proxy, every other endpoint stays
+ * mocked until its slice lands. Places the server returns are remembered so
+ * the mocked order creation accepts real place ids.
+ */
+const realIntake = import.meta.env.VITE_API_REAL === 'intake'
+
+async function fromBackend(request: Request): Promise<Response> {
+  const response = await fetch(bypass(request))
+  if (response.ok) {
+    const body: unknown = await response.clone().json()
+    rememberPlaces(body)
+  }
+  return response
+}
+
 export const handlers = [
   http.get('/healthz', () => HttpResponse.json<Schemas['Health']>({ status: 'ok' }, { headers: mockHeaders })),
 
@@ -227,6 +244,7 @@ export const handlers = [
   http.get('/api/v1/config', () => HttpResponse.json<Schemas['PublicConfig']>(currentConfig(), { headers: mockHeaders })),
 
   http.get<never, never, Schemas['PlaceList'] | Schemas['Problem']>('/api/v1/places', async ({ request }) => {
+    if (realIntake) return fromBackend(request)
     const mode = placesMode()
     // A realistic network: slow enough to see «Ищем…» only when asked.
     await delay(mode === 'slow' ? 1500 : 120)
@@ -237,13 +255,15 @@ export const handlers = [
     return HttpResponse.json<Schemas['PlaceList']>({ items }, { headers: mockHeaders })
   }),
 
-  http.get<{ id: string }, never, Schemas['Place'] | Schemas['Problem']>('/api/v1/places/:id', ({ params }) => {
+  http.get<{ id: string }, never, Schemas['Place'] | Schemas['Problem']>('/api/v1/places/:id', ({ params, request }) => {
+    if (realIntake) return fromBackend(request)
     const place = places.find((p) => p.id === params.id)
     if (!place) return problem(404, 'place_not_found')
     return HttpResponse.json<Schemas['Place']>(place, { headers: mockHeaders })
   }),
 
   http.post<never, never, Schemas['ProfileCheck'] | Schemas['Problem']>('/api/v1/profile-checks', async ({ request }) => {
+    if (realIntake) return fromBackend(request)
     const mode = profileCheckMode()
     await delay(mode === 'slow' ? 1500 : 150)
     if (mode === 'error') return problem(503, 'internal_error')

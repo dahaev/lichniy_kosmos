@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
+	"github.com/pressly/goose/v3/lock"
 )
 
 // Migrator applies and inspects goose SQL migrations over the shared pool.
@@ -20,7 +21,14 @@ type Migrator struct {
 // NewMigrator builds a migrator for the migration files in fsys.
 func NewMigrator(pool *pgxpool.Pool, fsys fs.FS) (*Migrator, error) {
 	db := stdlib.OpenDBFromPool(pool)
-	provider, err := goose.NewProvider(goose.DialectPostgres, db, fsys)
+	// An advisory lock serialises concurrent `migrate up` runs (two deploy
+	// shells, parallel integration test packages).
+	locker, err := lock.NewPostgresSessionLocker()
+	if err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrations: %w", err)
+	}
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, fsys, goose.WithSessionLocker(locker))
 	if err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("migrations: %w", err)

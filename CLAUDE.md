@@ -48,6 +48,8 @@ make deps tools          # go mod download, npm ci (frontend/, e2e/), golangci-l
 make fe-dev              # Vite + MSW, без backend: http://127.0.0.1:5173
 make dev-up migrate run  # PostgreSQL 127.0.0.1:55432 + Mailpit, миграции, API :8080
 make fe-dev-api          # Vite с прокси на реальный backend
+make places-sample       # образец справочника мест (places-download places-import — полный GeoNames)
+make fe-dev-intake       # анкета на реальном backend, остальное на MSW (:5173)
 make lint test           # golangci-lint (+depguard) и Go-тесты с -race
 make test-integration    # + PostgreSQL-тесты (нужен make dev-up)
 make gen check-gen       # frontend/src/api/schema.d.ts из api/openapi.yaml

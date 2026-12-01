@@ -12,8 +12,11 @@ import (
 	"time"
 
 	"github.com/dahaev/lichniy_kosmos/backend/internal/httpapi"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/intake"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/places"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/platform/config"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/platform/postgres"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/platform/ratelimit"
 	"github.com/dahaev/lichniy_kosmos/backend/migrations"
 )
 
@@ -33,6 +36,13 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer func() { _ = migrator.Close() }()
 
+	directory := places.NewStore(pool)
+	checker, err := intake.NewChecker(directory, time.Now)
+	if err != nil {
+		return err
+	}
+	warnIfNoPlaces(ctx, directory, log)
+
 	handler := httpapi.NewHandler(httpapi.Options{
 		Logger:       log,
 		ReadyTimeout: cfg.ReadyTimeout,
@@ -49,7 +59,13 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 				return nil
 			}},
 		},
-		Public: httpapi.PublicConfig{Environment: string(cfg.Env)},
+		Public:   httpapi.PublicConfig{Environment: string(cfg.Env)},
+		Places:   directory,
+		Profiles: checker,
+		// Search runs on each typed letter (debounced); a review check runs once.
+		PlaceLimit:   ratelimit.New(120, time.Minute, time.Now),
+		ProfileLimit: ratelimit.New(30, time.Minute, time.Now),
+		TrustProxy:   cfg.TrustProxy,
 	})
 
 	srv := &http.Server{
@@ -84,6 +100,52 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		return fmt.Errorf("http shutdown: %w", err)
 	}
 	return nil
+}
+
+// warnIfNoPlaces makes an empty directory visible at start: search then
+// finds nothing until `cosmos places import` runs.
+func warnIfNoPlaces(ctx context.Context, store *places.Store, log *slog.Logger) {
+	n, err := store.Count(ctx)
+	switch {
+	case err != nil:
+		log.Warn("place directory unavailable", slog.Any("error", err))
+	case n == 0:
+		log.Warn("place directory is empty; run `cosmos places import <dir>`")
+	default:
+		log.Info("place directory loaded", slog.Int64("places", n))
+	}
+}
+
+// ImportPlaces replaces the place directory with a GeoNames dump from dir.
+func ImportPlaces(ctx context.Context, cfg config.Config, out io.Writer, args []string) error {
+	if len(args) != 2 || args[0] != "import" {
+		return errors.New("usage: cosmos places import <geonames-dir>")
+	}
+	files, closer, err := places.OpenDump(args[1])
+	if err != nil {
+		return err
+	}
+	defer func() { _ = closer.Close() }()
+
+	entries, stats, err := places.ParseGeoNames(files)
+	if err != nil {
+		return err
+	}
+	if len(entries) == 0 {
+		return errors.New("places: the dump has no usable places; nothing replaced")
+	}
+
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := places.NewStore(pool).Replace(ctx, entries); err != nil {
+		return err
+	}
+	_, err = fmt.Fprintf(out, "imported %d places, %d search terms; %d without a Russian name, %d skipped for time zone, %d skipped rows\n",
+		stats.Places, stats.Terms, stats.WithoutRussian, stats.BadTimeZone, stats.Skipped)
+	return err
 }
 
 // Migrate runs `migrate up` or `migrate status` and prints the outcome to out.

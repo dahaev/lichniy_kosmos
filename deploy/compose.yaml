@@ -30,6 +30,7 @@ services:
       COSMOS_HTTP_ADDR: ":8080"
       COSMOS_DATABASE_URL: ${COSMOS_DATABASE_URL:?set COSMOS_DATABASE_URL}
       COSMOS_LOG_FORMAT: json
+      COSMOS_TRUST_PROXY: "true"
     stop_grace_period: 2m
     depends_on:
       postgres:

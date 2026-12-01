@@ -1,0 +1,32 @@
+524901	Moscow	Moscow		55.75222	37.61556	P	PPLC	RU		48				12615882		100	Europe/Moscow	2024-01-01
+498817	Saint Petersburg	Saint Petersburg		59.93863	30.31413	P	PPLA	RU		66				5351935		100	Europe/Moscow	2024-01-01
+1496747	Novosibirsk	Novosibirsk		55.0415	82.9346	P	PPLA	RU		53				1612833		100	Asia/Novosibirsk	2024-01-01
+1486209	Yekaterinburg	Yekaterinburg		56.8519	60.6122	P	PPLA	RU		71				1468833		100	Asia/Yekaterinburg	2024-01-01
+551487	Kazan	Kazan		55.78874	49.12214	P	PPLA	RU		73				1243500		100	Europe/Moscow	2024-01-01
+520555	Nizhniy Novgorod	Nizhniy Novgorod		56.32867	44.00205	P	PPLA	RU		51				1284164		100	Europe/Moscow	2024-01-01
+499099	Samara	Samara		53.20007	50.15	P	PPLA	RU		65				1134730		100	Europe/Samara	2024-01-01
+1496153	Omsk	Omsk		54.99244	73.36859	P	PPLA	RU		54				1129281		100	Asia/Omsk	2024-01-01
+1508291	Chelyabinsk	Chelyabinsk		55.15402	61.42915	P	PPLA	RU		13				1062919		100	Asia/Yekaterinburg	2024-01-01
+472757	Volgograd	Volgograd		48.71939	44.50183	P	PPLA	RU		84				1011417		100	Europe/Volgograd	2024-01-01
+1502026	Krasnoyarsk	Krasnoyarsk		56.01839	92.86717	P	PPLA	RU		91				1035528		100	Asia/Krasnoyarsk	2024-01-01
+2023469	Irkutsk	Irkutsk		52.29778	104.29639	P	PPLA	RU		20				586695		100	Asia/Irkutsk	2024-01-01
+2013348	Vladivostok	Vladivostok		43.10562	131.87353	P	PPLA	RU		59				604901		100	Asia/Vladivostok	2024-01-01
+554234	Kaliningrad	Kaliningrad		54.70649	20.51095	P	PPLA	RU		23				475056		100	Europe/Kaliningrad	2024-01-01
+524305	Murmansk	Murmansk		68.97917	33.09251	P	PPLA	RU		49				307257		100	Europe/Moscow	2024-01-01
+2013159	Yakutsk	Yakutsk		62.03389	129.73306	P	PPLA	RU		63				235600		100	Asia/Yakutsk	2024-01-01
+1497337	Norilsk	Norilsk		69.3535	88.2027	P	PPL	RU		91				175365		100	Asia/Krasnoyarsk	2024-01-01
+2122104	Petropavlovsk-Kamchatsky	Petropavlovsk-Kamchatsky		53.04444	158.65076	P	PPLA	RU		92				187282		100	Asia/Kamchatka	2024-01-01
+491422	Sochi	Sochi		43.59917	39.72569	P	PPL	RU		38				343334		100	Europe/Moscow	2024-01-01
+1500000	Kazachinskoye	Kazachinskoye		57.69	93.27	P	PPL	RU		91				4600		100	Asia/Krasnoyarsk	2024-01-01
+1500001	Moskva	Moskva		57.05	34.33	P	PPL	RU		69				80		100	Europe/Moscow	2024-01-01
+625144	Minsk	Minsk		53.9	27.56667	P	PPLC	BY		5				1742124		100	Europe/Minsk	2024-01-01
+1526384	Almaty	Almaty		43.25	76.91667	P	PPLA	KZ		02				2000900		100	Asia/Almaty	2024-01-01
+703448	Kyiv	Kyiv		50.45466	30.5238	P	PPLC	UA		12				2797553		100	Europe/Kyiv	2024-01-01
+1512569	Tashkent	Tashkent		41.26465	69.21627	P	PPLC	UZ		13				1978028		100	Asia/Tashkent	2024-01-01
+616052	Yerevan	Yerevan		40.18111	44.51361	P	PPLC	AM		11				1093485		100	Asia/Yerevan	2024-01-01
+611717	Tbilisi	Tbilisi		41.69411	44.83368	P	PPLC	GE		TB				1049498		100	Asia/Tbilisi	2024-01-01
+2950159	Berlin	Berlin		52.52437	13.41053	P	PPLC	DE		16				3426354		100	Europe/Berlin	2024-01-01
+5128581	New York City	New York City		40.71427	-74.00597	P	PPL	US		NY				8804190		100	America/New_York	2024-01-01
+2867714	Munich	Munich		48.13743	11.57549	P	PPLA	DE		02				1260391		100	Europe/Berlin	2024-01-01
+1500002	Arbat	Arbat		55.75	37.59	P	PPLX	RU		48				0		100	Europe/Moscow	2024-01-01
+1500003	Nowhereburg	Nowhereburg		55.0	37.0	P	PPL	RU		48				1000		100	Mars/Olympus	2024-01-01

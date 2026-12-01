@@ -43,3 +43,7 @@ e2e/playwright-report/
 
 # Local review screenshots
 .review-shots/
+
+# Local data (GeoNames dump)
+.data/
+e2e/test-results-integration/

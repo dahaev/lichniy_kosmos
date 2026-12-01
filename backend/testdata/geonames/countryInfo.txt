@@ -1,0 +1,10 @@
+#ISO	ISO3	ISO-Numeric	fips	Country	Capital	Area(in sq km)	Population	Continent	tld	CurrencyCode	CurrencyName	Phone	Postal Code Format	Postal Code Regex	Languages	geonameid	neighbours	EquivalentFipsCode
+RU	RUX	0		Russia		0	0	EU								2017370		
+BY	BYX	0		Belarus		0	0	EU								630336		
+KZ	KZX	0		Kazakhstan		0	0	EU								1522867		
+UA	UAX	0		Ukraine		0	0	EU								690791		
+UZ	UZX	0		Uzbekistan		0	0	EU								1512440		
+AM	AMX	0		Armenia		0	0	EU								174982		
+GE	GEX	0		Georgia		0	0	EU								614540		
+DE	DEX	0		Germany		0	0	EU								2921044		
+US	USX	0		United States		0	0	EU								6252001		

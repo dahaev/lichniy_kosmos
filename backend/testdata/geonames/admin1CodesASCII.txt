@@ -1,0 +1,28 @@
+RU.48	Moscow region	Moscow region	9100001
+RU.66	Saint Petersburg region	Saint Petersburg region	9100002
+RU.53	Novosibirsk region	Novosibirsk region	9100003
+RU.71	Yekaterinburg region	Yekaterinburg region	9100004
+RU.73	Kazan region	Kazan region	9100005
+RU.51	Nizhniy Novgorod region	Nizhniy Novgorod region	9100006
+RU.65	Samara region	Samara region	9100007
+RU.54	Omsk region	Omsk region	9100008
+RU.13	Chelyabinsk region	Chelyabinsk region	9100009
+RU.84	Volgograd region	Volgograd region	9100010
+RU.91	Krasnoyarsk region	Krasnoyarsk region	9100011
+RU.20	Irkutsk region	Irkutsk region	9100012
+RU.59	Vladivostok region	Vladivostok region	9100013
+RU.23	Kaliningrad region	Kaliningrad region	9100014
+RU.49	Murmansk region	Murmansk region	9100015
+RU.63	Yakutsk region	Yakutsk region	9100016
+RU.92	Petropavlovsk-Kamchatsky region	Petropavlovsk-Kamchatsky region	9100017
+RU.38	Sochi region	Sochi region	9100018
+RU.69	Moskva region	Moskva region	9100019
+BY.5	Minsk region	Minsk region	9100020
+KZ.02	Almaty region	Almaty region	9100021
+UA.12	Kyiv region	Kyiv region	9100022
+UZ.13	Tashkent region	Tashkent region	9100023
+AM.11	Yerevan region	Yerevan region	9100024
+GE.TB	Tbilisi region	Tbilisi region	9100025
+DE.16	Berlin region	Berlin region	9100026
+US.NY	New York City region	New York City region	9100027
+DE.02	Munich region	Munich region	9100028

@@ -113,3 +113,19 @@ func TestDatabaseURLIsRedacted(t *testing.T) {
 		t.Error("DatabaseURL leaks through String()")
 	}
 }
+
+func TestLoadTrustProxy(t *testing.T) {
+	base := map[string]string{"COSMOS_DATABASE_URL": "postgres://u:p@h/db"}
+	cfg, err := Load(env(base))
+	if err != nil || cfg.TrustProxy {
+		t.Fatalf("default TrustProxy = %v, %v; want false", cfg.TrustProxy, err)
+	}
+	base["COSMOS_TRUST_PROXY"] = "true"
+	if cfg, err = Load(env(base)); err != nil || !cfg.TrustProxy {
+		t.Fatalf("TrustProxy = %v, %v; want true", cfg.TrustProxy, err)
+	}
+	base["COSMOS_TRUST_PROXY"] = "maybe"
+	if _, err = Load(env(base)); err == nil {
+		t.Fatal("invalid COSMOS_TRUST_PROXY accepted")
+	}
+}

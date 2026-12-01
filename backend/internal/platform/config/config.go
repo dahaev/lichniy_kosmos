@@ -43,6 +43,9 @@ type Config struct {
 	LogFormat       LogFormat
 	ShutdownTimeout time.Duration
 	ReadyTimeout    time.Duration
+	// TrustProxy takes the client address for rate limits from
+	// X-Forwarded-For; only behind the production Caddy.
+	TrustProxy bool
 }
 
 // Load reads configuration through getenv (os.Getenv in production, a map in tests).
@@ -78,6 +81,14 @@ func Load(getenv func(string) string) (Config, error) {
 
 	if err := cfg.LogLevel.UnmarshalText([]byte(valueOr(getenv, "COSMOS_LOG_LEVEL", "info"))); err != nil {
 		errs = append(errs, fmt.Errorf("COSMOS_LOG_LEVEL: %w", err))
+	}
+
+	if v := getenv("COSMOS_TRUST_PROXY"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("COSMOS_TRUST_PROXY: want true or false, got %q", v))
+		}
+		cfg.TrustProxy = b
 	}
 
 	if v := getenv("COSMOS_DB_MAX_CONNS"); v != "" {

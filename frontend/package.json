@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "VITE_API_MOCKS=1 vite",
     "dev:api": "vite",
+    "dev:intake": "VITE_API_MOCKS=1 VITE_API_REAL=intake vite",
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "vue-tsc -b",

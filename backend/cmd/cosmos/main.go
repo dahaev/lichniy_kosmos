@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	_ "time/tzdata" // IANA zones with history for every place, even without system tzdata (ARCH §12.2)
 
 	"github.com/dahaev/lichniy_kosmos/backend/internal/app"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/platform/config"
@@ -36,7 +37,7 @@ func run(args []string) int {
 	case "version":
 		fmt.Println(version)
 		return 0
-	case "serve", "migrate":
+	case "serve", "migrate", "places":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", args[0])
 		usage(os.Stderr)
@@ -59,6 +60,8 @@ func run(args []string) int {
 		err = app.Serve(ctx, cfg, log)
 	case "migrate":
 		err = app.Migrate(ctx, cfg, os.Stdout, args[1:])
+	case "places":
+		err = app.ImportPlaces(ctx, cfg, os.Stdout, args[1:])
 	}
 	if err != nil {
 		log.Error("command failed", slog.String("command", args[0]), slog.Any("error", err))
@@ -74,6 +77,7 @@ Commands:
   serve            run the HTTP API
   migrate up       apply pending database migrations
   migrate status   list migrations and their state
+  places import DIR  replace the place directory with a GeoNames dump in DIR
   version          print build version
 
 Configuration is read from COSMOS_* environment variables (see .env.example).

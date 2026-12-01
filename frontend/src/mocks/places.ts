@@ -67,6 +67,55 @@ export const places: Place[] = rows
     timezone,
   }))
 
+const isPlace = (value: unknown): value is Place =>
+  typeof value === 'object' && value !== null && typeof (value as Place).id === 'string' && typeof (value as Place).timezone === 'string'
+
+/**
+ * Adds places from a real backend response (a Place, a PlaceList or a
+ * ProfileCheck) to this gazetteer, so mocked endpoints downstream of the
+ * real intake (order creation) know them.
+ */
+export function rememberPlaces(body: unknown): void {
+  if (typeof body !== 'object' || body === null) return
+  const record = body as { items?: unknown; place?: unknown }
+  const found = isPlace(body) ? [body] : Array.isArray(record.items) ? record.items : [record.place]
+  let added = false
+  for (const place of found) {
+    if (isPlace(place) && !places.some((p) => p.id === place.id)) {
+      places.push(place)
+      added = true
+    }
+  }
+  if (added) storeRemembered()
+}
+
+// Remembered places survive a reload between the review and order creation.
+// Only public directory entries are kept, never the profile.
+const REMEMBERED_KEY = 'cosmos.mock.places.v1'
+const builtInCount = places.length
+
+function storeRemembered(): void {
+  try {
+    sessionStorage.setItem(REMEMBERED_KEY, JSON.stringify(places.slice(builtInCount)))
+  } catch {
+    // Storage may be unavailable; the places stay for this page only.
+  }
+}
+
+function restoreRemembered(): void {
+  try {
+    const stored: unknown = JSON.parse(sessionStorage.getItem(REMEMBERED_KEY) ?? '[]')
+    if (!Array.isArray(stored)) return
+    for (const place of stored) {
+      if (isPlace(place) && !places.some((p) => p.id === place.id)) places.push(place)
+    }
+  } catch {
+    // A damaged entry is ignored.
+  }
+}
+
+restoreRemembered()
+
 /** Case- and ё-insensitive, so «орел» finds «Орёл» as the real index will. */
 export function normalizePlaceQuery(value: string): string {
   return value.trim().toLocaleLowerCase('ru-RU').replaceAll('ё', 'е').replace(/\s+/g, ' ')
