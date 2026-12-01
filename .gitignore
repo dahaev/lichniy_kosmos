@@ -32,8 +32,14 @@ e2e/playwright-report/
 .impeccable/live/
 
 # IDE local state
-.idea/workspace.xml
-.idea/shelf/
-.idea/httpRequests/
-.idea/dataSources/
-.idea/dataSources.local.xml
+.idea/
+
+# Vendored skills: upstream files not used by the project (see .claude/skills/NOTICE.md)
+.claude/skills/web-typography/.fl4write.yaml
+.claude/skills/web-typography/scripts/install-codex-skill.sh
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Local review screenshots
+.review-shots/
