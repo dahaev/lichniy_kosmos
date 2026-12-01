@@ -4,6 +4,7 @@ import "strings"
 
 // Chapter is one titled chapter of the reading text.
 type Chapter struct {
+	Key   string
 	Title string
 	Text  string
 }

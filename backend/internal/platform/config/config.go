@@ -72,6 +72,8 @@ type Config struct {
 	// BlobDir is the local blob volume: illustrations and raw provider
 	// responses (§14).
 	BlobDir string
+	// TypstBin is the Typst CLI that renders the PDF atlas (§14, Q6).
+	TypstBin string
 	// MockScenario and the mock delays drive MockProvider in local and test
 	// stands without code changes.
 	MockScenario          string
@@ -102,6 +104,7 @@ func Load(getenv func(string) string) (Config, error) {
 
 		GenerationProvider:    strings.TrimSpace(getenv("COSMOS_GENERATION_PROVIDER")),
 		BlobDir:               valueOr(getenv, "COSMOS_BLOB_DIR", "var/blobs"),
+		TypstBin:              valueOr(getenv, "COSMOS_TYPST_BIN", "typst"),
 		MockScenario:          valueOr(getenv, "COSMOS_MOCK_SCENARIO", "success"),
 		MockReadingDelay:      8 * time.Second,
 		MockIllustrationDelay: 5 * time.Second,

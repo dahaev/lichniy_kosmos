@@ -13,6 +13,7 @@ import (
 	"image/png"
 	"io"
 	"log/slog"
+	"os"
 	"testing"
 	"time"
 
@@ -133,7 +134,9 @@ func equal(a, b []string) bool { return fmt.Sprint(a) == fmt.Sprint(b) }
 func TestGenerationSuccessPerChartMode(t *testing.T) {
 	g := newGenEnv(t)
 	ctx := context.Background()
-	res := results.NewService(g.orders, g.pool, g.blobs)
+	renderer := artifacts.NewPDFRenderer(os.Getenv("COSMOS_TYPST_BIN"), 2)
+	typst := renderer.Available() == nil
+	res := results.NewService(g.orders, g.pool, g.blobs, artifacts.NewPDFCache(g.pool, g.blobs, renderer, time.Now))
 
 	profiles := map[string]intake.Profile{"known": knownProfile("Анна")}
 	rng := knownProfile("Борис")
@@ -185,12 +188,30 @@ func TestGenerationSuccessPerChartMode(t *testing.T) {
 			if err != nil || cfg.Width != 1024 || cfg.Height != 1536 {
 				t.Errorf("png: %dx%d %v", cfg.Width, cfg.Height, err)
 			}
-			if _, err := res.File(ctx, id, ent, results.KindPDF); !errors.Is(err, results.ErrFileNotReady) {
-				t.Errorf("pdf before slice 10: %v", err)
-			}
 			view, err := res.Order(ctx, id, ent)
-			if err != nil || view.TXT != results.FileAvailable || view.PNG != results.FileAvailable || view.PDF != results.FilePending {
+			if err != nil || view.TXT != results.FileAvailable || view.PNG != results.FileAvailable || view.PDF != results.FileAvailable {
 				t.Errorf("files: %+v %v", view, err)
+			}
+			if typst {
+				pdf, err := res.File(ctx, id, ent, results.KindPDF)
+				if err != nil || !bytes.HasPrefix(pdf.Body, []byte("%PDF-")) || pdf.ContentType != "application/pdf" || pdf.Name != "razbor.pdf" {
+					t.Fatalf("pdf: %v %q", err, pdf.Name)
+				}
+				var rows int
+				var created time.Time
+				if err := g.pool.QueryRow(ctx, `SELECT count(*), max(created_at) FROM artifacts.order_artifacts WHERE order_id = $1 AND kind = 'pdf'`,
+					id).Scan(&rows, &created); err != nil || rows != 1 {
+					t.Fatalf("pdf cache rows: %d %v", rows, err)
+				}
+				// The second download comes from the cache: same bytes, no new render.
+				again, err := res.File(ctx, id, ent, results.KindPDF)
+				var after time.Time
+				_ = g.pool.QueryRow(ctx, `SELECT created_at FROM artifacts.order_artifacts WHERE order_id = $1`, id).Scan(&after)
+				if err != nil || !bytes.Equal(again.Body, pdf.Body) || !after.Equal(created) {
+					t.Errorf("pdf cache: %v", err)
+				}
+			} else {
+				t.Log("typst is not installed: PDF rendering is not checked")
 			}
 
 			// Reopening is a free read: the same text, no new call.

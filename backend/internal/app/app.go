@@ -67,6 +67,11 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger, withWorker 
 	if err != nil {
 		return err
 	}
+	pdfRenderer := artifacts.NewPDFRenderer(cfg.TypstBin, 2)
+	if err := pdfRenderer.Available(); err != nil {
+		log.Warn("pdf atlas unavailable until typst is installed", "bin", cfg.TypstBin, "err", err)
+	}
+	pdfs := artifacts.NewPDFCache(pool, blobs, pdfRenderer, time.Now)
 	accessSvc := access.NewService(pool, keys, time.Now)
 	ordersSvc := orders.NewService(pool, checker, eph, orders.Config{
 		Open:           cfg.LegalReady && cfg.FeatureGeneration,
@@ -109,7 +114,7 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger, withWorker 
 		Access:           accessSvc,
 		CodeLogin:        cfg.FeatureCodeLogin,
 		Orders:           ordersSvc,
-		Results:          results.NewService(ordersSvc, pool, blobs),
+		Results:          results.NewService(ordersSvc, pool, blobs, pdfs),
 		Cookie:           httpapi.CookieConfig{Secure: cfg.CookieSecure},
 		CodeLimit:        ratelimit.NewStore(pool, time.Now),
 		OrderCreateLimit: ratelimit.New(30, time.Minute, time.Now),

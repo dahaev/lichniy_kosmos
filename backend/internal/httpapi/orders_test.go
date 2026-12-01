@@ -467,6 +467,7 @@ func TestReadingAndFileEndpoints(t *testing.T) {
 	ready := newStandWith(t, reading, map[string]results.File{
 		"txt": {Name: "razbor.txt", ContentType: "text/plain; charset=utf-8", Body: []byte("Резюме.\n")},
 		"png": {Name: "illyustraciya.png", ContentType: "image/png", Body: png},
+		"pdf": {Name: "razbor.pdf", ContentType: "application/pdf", Body: []byte("%PDF-1.7\n")},
 	})
 	waiting := newStand(t)
 
@@ -506,7 +507,7 @@ func TestReadingAndFileEndpoints(t *testing.T) {
 		t.Errorf("conditional reading: %d", rec.Code)
 	}
 
-	for kind, wantType := range map[string]string{"txt": "text/plain; charset=utf-8", "png": "image/png"} {
+	for kind, wantType := range map[string]string{"txt": "text/plain; charset=utf-8", "png": "image/png", "pdf": "application/pdf"} {
 		req, rec = ready.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/files/" + kind, cookie: tk})
 		checkContract(t, router, req, rec)
 		h := rec.Header()
@@ -515,10 +516,10 @@ func TestReadingAndFileEndpoints(t *testing.T) {
 			t.Errorf("%s: %d %v", kind, rec.Code, h)
 		}
 	}
-	req, rec = ready.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/files/pdf", cookie: tk})
+	req, rec = waiting.do(t, call{method: "GET", path: "/api/v1/orders/" + id + "/files/pdf", cookie: tkWaiting})
 	checkContract(t, router, req, rec)
-	if rec.Code != 409 {
-		t.Errorf("pdf before slice 10: %d", rec.Code)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "files_not_ready") {
+		t.Errorf("pdf not ready: %d", rec.Code)
 	}
 	for _, p := range []string{"/api/v1/orders/" + id + "/files/doc", "/api/v1/orders/" + orderSpent + "/reading", "/api/v1/orders/" + orderSpent + "/files/txt"} {
 		_, rec = ready.do(t, call{method: "GET", path: p, cookie: tk})

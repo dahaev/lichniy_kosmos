@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { expect, test, type Page, type Response } from '@playwright/test'
 
 import { backend, fillIntake, issueCodes, MOCK_HEADER } from './helpers'
@@ -94,10 +96,27 @@ test('8: home → intake → code → consent → SCR-06 on real statuses → SC
   await expectAtlas(page, id)
   expect([...statuses].some((s) => s === 'writing' || s === 'illustrating' || s === 'ready')).toBe(true)
 
-  const txt = await page.request.get(`/api/v1/orders/${id}/files/txt`)
-  expect(txt.status()).toBe(200)
-  expect(txt.headers()['content-disposition']).toContain('attachment')
-  expect(await txt.text()).toContain('Вопросы для размышления')
+  // Slice 10: all three files are ready and download through the SCR-07 buttons.
+  const files = page.locator('.downloads__row')
+  await expect(files.filter({ hasText: 'PDF' })).toHaveClass(/is-available/)
+  const expected: Record<string, { name: string; head: string }> = {
+    PDF: { name: 'razbor.pdf', head: '%PDF-' },
+    PNG: { name: 'illyustraciya.png', head: '\x89PNG' },
+    TXT: { name: 'razbor.txt', head: '' },
+  }
+  for (const [title, want] of Object.entries(expected)) {
+    const download = page.waitForEvent('download', { timeout: 90_000 })
+    await page.getByRole('button', { name: `Скачать ${title}` }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toBe(want.name)
+    const target = test.info().outputPath(want.name)
+    await file.saveAs(target)
+    const body = readFileSync(target)
+    expect(body.length).toBeGreaterThan(title === 'TXT' ? 5_000 : 100_000)
+    if (want.head) expect(body.subarray(0, want.head.length).toString('latin1')).toBe(want.head)
+    if (title === 'TXT') expect(body.toString('utf8')).toContain('Вопросы для размышления')
+  }
+  await expect(page.locator('.downloads__problem')).toHaveCount(0)
 
   // Reopen: a reload reads the stored reading again, no scene replay.
   await page.reload()

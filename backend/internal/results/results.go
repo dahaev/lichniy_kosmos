@@ -1,6 +1,7 @@
 // Package results assembles the read-only client view of an order: the
 // order snapshot, the computed generation status, the accepted text and the
-// files (ARCH §14, §15.4). PDF joins it in slice 10.
+// files (ARCH §14, §15.4): TXT and the PNG from the accepted materials, the
+// PDF atlas rendered by artifacts from simple structures assembled here.
 //
 // Allowed dependencies are listed in docs/architecture/ARCHITECTURE_MVP_v2.md
 // §5.1a and enforced by internal/archtest.
@@ -42,16 +43,22 @@ type Blobs interface {
 	Get(sha string) ([]byte, error)
 }
 
+// PDFs renders or returns the cached atlas; artifacts.PDFCache satisfies it.
+type PDFs interface {
+	PDF(ctx context.Context, orderID string, in artifacts.PDFInput) ([]byte, error)
+}
+
 // Service builds client views.
 type Service struct {
 	orders OrderReader
 	pool   *pgxpool.Pool
 	blobs  Blobs
+	pdfs   PDFs
 }
 
 // NewService returns the results service.
-func NewService(o OrderReader, pool *pgxpool.Pool, blobs Blobs) *Service {
-	return &Service{orders: o, pool: pool, blobs: blobs}
+func NewService(o OrderReader, pool *pgxpool.Pool, blobs Blobs, pdfs PDFs) *Service {
+	return &Service{orders: o, pool: pool, blobs: blobs, pdfs: pdfs}
 }
 
 // Errors of text and file reads; the order itself exists.
@@ -93,7 +100,7 @@ const (
 	KindPDF = "pdf"
 )
 
-// File returns a file of an owned order. PDF arrives in slice 10.
+// File returns a file of an owned order.
 func (s *Service) File(ctx context.Context, orderID, entitlementID, kind string) (File, error) {
 	o, err := s.orders.Get(ctx, orderID, entitlementID)
 	if err != nil {
@@ -108,12 +115,8 @@ func (s *Service) File(ctx context.Context, orderID, entitlementID, kind string)
 		if !ok {
 			return File{}, ErrFileNotReady
 		}
-		chapters := make([]artifacts.Chapter, len(doc.Sections))
-		for i, c := range doc.Sections {
-			chapters[i] = artifacts.Chapter{Title: c.Title, Text: c.Text}
-		}
 		return File{Name: "razbor.txt", ContentType: "text/plain; charset=utf-8",
-			Body: artifacts.ReadingText(doc.Summary, chapters, doc.Questions)}, nil
+			Body: artifacts.ReadingText(doc.Summary, chapters(doc), doc.Questions)}, nil
 	case KindPNG:
 		sha, ok, err := generation.IllustrationBlob(ctx, s.pool, o.ID)
 		if err != nil {
@@ -127,9 +130,51 @@ func (s *Service) File(ctx context.Context, orderID, entitlementID, kind string)
 			return File{}, err
 		}
 		return File{Name: "illyustraciya.png", ContentType: "image/png", Body: body}, nil
+	case KindPDF:
+		body, err := s.pdf(ctx, o)
+		if err != nil {
+			return File{}, err
+		}
+		return File{Name: "razbor.pdf", ContentType: "application/pdf", Body: body}, nil
 	default:
 		return File{}, ErrFileNotReady
 	}
+}
+
+func chapters(doc generation.ReadingDocument) []artifacts.Chapter {
+	out := make([]artifacts.Chapter, len(doc.Sections))
+	for i, c := range doc.Sections {
+		out[i] = artifacts.Chapter{Key: c.Key, Title: c.Title, Text: c.Text}
+	}
+	return out
+}
+
+// pdf assembles the atlas inputs: the order snapshot, the accepted text and
+// the illustration. Without both materials the PDF is not ready (§14).
+func (s *Service) pdf(ctx context.Context, o orders.Order) ([]byte, error) {
+	doc, ok, err := generation.AcceptedReading(ctx, s.pool, o.ID)
+	if err != nil {
+		return nil, err
+	}
+	sha, okPNG, err := generation.IllustrationBlob(ctx, s.pool, o.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok || !okPNG {
+		return nil, ErrFileNotReady
+	}
+	png, err := s.blobs.Get(sha)
+	if err != nil {
+		return nil, err
+	}
+	in := artifacts.PDFInput{
+		OrderID: o.ID, CreatedAt: o.CreatedAt,
+		Name: o.Name, BirthDate: o.BirthDate, TimeKind: o.TimeKind, TimeValue: o.TimeValue, AccuracyMinutes: o.AccuracyMinutes,
+		PlaceName: o.Place.Name, PlaceRegion: o.Place.Region, PlaceCountry: o.Place.Country,
+		Latitude: o.Place.Latitude, Longitude: o.Place.Longitude, TimeZone: o.Place.TimeZone,
+		Chart: o.Chart, Summary: doc.Summary, Chapters: chapters(doc), Questions: doc.Questions, Illustration: png,
+	}
+	return s.pdfs.PDF(ctx, o.ID, in)
 }
 
 // Order returns the view of an order owned by entitlementID; orders.ErrNotFound otherwise.
@@ -148,8 +193,8 @@ func (s *Service) Order(ctx context.Context, orderID, entitlementID string) (Ord
 }
 
 // files maps the status to file availability (contract OrderFiles): TXT
-// with the accepted text, PNG with the illustration. PDF is rendered in
-// slice 10; until then it stays pending on a running or ready order.
+// with the accepted text, PNG with the illustration, PDF when both exist
+// (it is rendered lazily on the first download, §14).
 func files(st generation.Status) (txt, png, pdf string) {
 	waiting := FilePending
 	if st.Status == generation.StatusCalculated || st.Status == generation.StatusFailedRetryable ||
@@ -162,6 +207,9 @@ func files(st generation.Status) (txt, png, pdf string) {
 	}
 	if st.IllustrationReady {
 		png = FileAvailable
+	}
+	if st.ReadingReady && st.IllustrationReady {
+		pdf = FileAvailable
 	}
 	return txt, png, pdf
 }

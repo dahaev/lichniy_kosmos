@@ -72,6 +72,9 @@ places-import: ## Replace the dev place directory with the dump in $(GEONAMES_DI
 run: ## Run the API server and the generation worker (MockProvider) against the dev database
 	cd backend && go run ./cmd/cosmos serve --with-worker
 
+pdf-samples: ## Render PDF atlas samples (golden charts + MockProvider) into docs/reports/pdf-samples
+	cd backend && COSMOS_PDF_SAMPLES=$(CURDIR)/docs/reports/pdf-samples go test ./internal/app -run TestPDFSamples -count=1 -v
+
 N ?= 3
 
 .PHONY: gen-review

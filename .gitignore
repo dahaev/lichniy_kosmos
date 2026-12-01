@@ -50,3 +50,6 @@ e2e/test-results-integration/
 
 # Local blob volume (generation results)
 backend/var/
+
+# PDF atlas samples (decision 54): rebuilt by `make pdf-samples`
+docs/reports/pdf-samples/
