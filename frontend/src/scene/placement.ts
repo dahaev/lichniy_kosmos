@@ -40,3 +40,18 @@ export function plateTransform({ x, y, scale }: PlatePlacement, base: number): s
   const relative = scale / base
   return Math.abs(relative - 1) < 1e-9 ? translate : `${translate} scale(${String(relative)})`
 }
+
+/** Exposure (in screen pixels) over which an edge veil reaches full strength. */
+export const EDGE_RAMP_PX = 16
+
+/**
+ * How visible the plate's right and top edges are, 0…1 (Д-2, SCR-06 §0.21).
+ * The plate is anchored to the right and top of the hero, so these edges are
+ * off screen at rest; a camera move can pull them into view, where the
+ * plate's sky would end in a hard line against the page colour.
+ */
+export function exposedEdges(placement: PlatePlacement, plate: Pick<Plate, 'width' | 'height'>, viewport: { width: number }): { right: number; top: number } {
+  const ramp = (inside: number) => Math.min(1, Math.max(0, inside / EDGE_RAMP_PX))
+  const right = placement.x + plate.width * placement.scale
+  return { right: ramp(viewport.width - right), top: ramp(placement.y) }
+}

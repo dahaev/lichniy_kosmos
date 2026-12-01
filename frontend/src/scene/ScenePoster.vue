@@ -5,7 +5,7 @@ import type { SceneComposition } from './compositions'
 import { bodyPosition, halfEllipsePath, orbitEllipse } from './geometry'
 import type { SceneSnapshot } from './interpolate'
 import type { Size } from './layout'
-import { platePlacement, plateTransform, type PlatePlacement } from './placement'
+import { exposedEdges, platePlacement, plateTransform, type PlatePlacement } from './placement'
 import { plates } from './plates'
 
 // The still picture of a composition: the painted plate plus the vector
@@ -38,6 +38,8 @@ const box = useTemplateRef<HTMLDivElement>('box')
 const groundVeil = useTemplateRef<HTMLDivElement>('groundVeil')
 const leftVeil = useTemplateRef<HTMLDivElement>('leftVeil')
 const bottomVeil = useTemplateRef<HTMLDivElement>('bottomVeil')
+const rightVeil = useTemplateRef<HTMLDivElement>('rightVeil')
+const topVeil = useTemplateRef<HTMLDivElement>('topVeil')
 const focusVeil = useTemplateRef<HTMLDivElement>('focusVeil')
 
 let last: SceneSnapshot = props.rest
@@ -47,6 +49,9 @@ function apply(placement: PlatePlacement) {
   if (groundVeil.value) groundVeil.value.style.opacity = String(placement.groundVeil)
   for (const veil of [leftVeil.value, bottomVeil.value]) if (veil) veil.style.opacity = String(placement.edgeVeil)
   if (focusVeil.value) focusVeil.value.style.opacity = String(placement.focusVeil)
+  const exposed = exposedEdges(placement, plate.value, props.viewport)
+  if (rightVeil.value) rightVeil.value.style.opacity = String(exposed.right)
+  if (topVeil.value) topVeil.value.style.opacity = String(exposed.top)
 }
 
 function place(snapshot: SceneSnapshot) {
@@ -169,6 +174,8 @@ const vectorOpacity = computed(() => (props.vectorHidden || props.vectorMoving ?
       <div ref="groundVeil" class="scene-poster__ground-veil" :style="groundVeilStyle" />
       <div ref="leftVeil" class="scene-poster__edge scene-poster__edge--left" />
       <div ref="bottomVeil" class="scene-poster__edge scene-poster__edge--bottom" />
+      <div ref="rightVeil" class="scene-poster__edge scene-poster__edge--right" />
+      <div ref="topVeil" class="scene-poster__edge scene-poster__edge--top" />
       <div ref="focusVeil" class="scene-poster__focus" :style="focusVeilStyle" />
     </div>
     <div
@@ -290,6 +297,28 @@ const vectorOpacity = computed(() => (props.vectorHidden || props.vectorMoving ?
   left: -1200px;
   height: 1440px;
   background: linear-gradient(to bottom, transparent, var(--cosmos-bg) 240px);
+}
+
+/*
+ * Д-2 (SCR-06 §0.21): the right and top edges are off screen in every frame
+ * at rest; during the pull-back into creation they cross the viewport. They
+ * melt into the sky only while exposed (exposedEdges), so no frame at rest
+ * changes.
+ */
+.scene-poster__edge--right {
+  top: -1200px;
+  right: -1200px;
+  bottom: -1200px;
+  width: 1440px;
+  background: linear-gradient(to left, var(--cosmos-bg) 1200px, transparent);
+}
+
+.scene-poster__edge--top {
+  top: -1200px;
+  right: -1200px;
+  left: -1200px;
+  height: 1440px;
+  background: linear-gradient(to bottom, var(--cosmos-bg) 1200px, transparent);
 }
 
 .scene-poster__focus {

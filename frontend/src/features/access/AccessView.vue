@@ -6,7 +6,8 @@ import { RouterLink, useRouter } from 'vue-router'
 import { ApiProblem } from '@/api/problem'
 import { isFirstNavigation } from '@/app/router'
 import MotionToggle from '@/features/home/MotionToggle.vue'
-import { REVIEW_ROUTE } from '@/features/intake/guard'
+import { firstIncomplete, useIntakeDraft } from '@/features/intake/draft'
+import { CONSENT_ROUTE, INTAKE_ROUTE, REVIEW_ROUTE } from '@/features/intake/guard'
 import { intakeSteps, stepScene } from '@/features/intake/steps'
 import { intakeExit } from '@/motion/presets'
 import { useSceneStore } from '@/scene/sceneStore'
@@ -20,6 +21,15 @@ import { accessTexts, codeFailure, CodeRefused, fetchSession, maskSpeech, maskTe
 // SCR-04, slice 5: one code line on the review's underline. The scene keeps
 // the review's frame (Р-A2) and does not react to a code (M05). The typed
 // code stays in this component's memory and is wiped once accepted.
+//
+// SCR-10 `/activate` (slice 11) is the same screen without the intake around
+// it: the buyer arrives from «Есть код активации» on the hero. A used code
+// opens its reading; a free one leads into the intake (or straight to the
+// consent when this tab already holds a complete draft). No new visual
+// language: only the heading, the progress line and the exits differ.
+
+const props = withDefaults(defineProps<{ variant?: 'intake' | 'activate' }>(), { variant: 'intake' })
+const activate = computed(() => props.variant === 'activate')
 
 type Phase = 'loading' | 'entry' | 'session'
 
@@ -232,8 +242,13 @@ function primary() {
   const current = phase.value === 'session' ? entitlement.value : null
   if (!current) return
   exitX.value = -intakeExit.x
-  if (current.state === 'available') void router.push('/create/consent')
-  else void router.push({ name: 'order', params: { id: current.order_id } })
+  if (current.state !== 'available') void router.push({ name: 'order', params: { id: current.order_id } })
+  else if (!activate.value) void router.push('/create/consent')
+  else {
+    // A complete draft goes to the consent (its guard re-checks it); otherwise the intake opens where it stopped.
+    const open = firstIncomplete(useIntakeDraft().draft)
+    void router.push(open ? { name: INTAKE_ROUTE, query: { step: open } } : { name: CONSENT_ROUTE })
+  }
 }
 
 async function useOtherCode() {
@@ -269,7 +284,7 @@ async function keepCurrent() {
 
 function back() {
   exitX.value = intakeExit.x
-  const location = { name: REVIEW_ROUTE }
+  const location = { name: activate.value ? 'home' : REVIEW_ROUTE }
   if (router.options.history.state.back === router.resolve(location).fullPath) router.back()
   else void router.push(location)
 }
@@ -329,13 +344,18 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="access__column">
-      <ProgressStep class="access__progress" :current="intakeSteps.length" :total="intakeSteps.length" done />
+      <ProgressStep v-if="!activate" class="access__progress" :current="intakeSteps.length" :total="intakeSteps.length" done />
 
-      <h1 ref="heading" class="access__title" tabindex="-1">
+      <h1 v-if="activate" ref="heading" class="access__title" tabindex="-1">
+        <span class="access__title-line">Код активации.</span>
+        <span class="access__title-accent">Открой доступ к своему разбору.</span>
+      </h1>
+      <h1 v-else ref="heading" class="access__title" tabindex="-1">
         <span class="access__title-line">Данные заполнены.</span>
         <span class="access__title-accent">Остался доступ к персональному разбору.</span>
       </h1>
-      <p class="access__lead">Введи код доступа, чтобы продолжить создание своей натальной карты</p>
+      <p v-if="activate" class="access__lead">Если по коду уже создан разбор, откроем его. Если нет&nbsp;— начнём с анкеты.</p>
+      <p v-else class="access__lead">Введи код доступа, чтобы продолжить создание своей натальной карты</p>
 
       <form class="access__form" novalidate @submit.prevent="primary">
         <div class="access__slot" :data-phase="phase">
@@ -388,7 +408,7 @@ onBeforeUnmount(() => {
               <span aria-hidden="true">{{ sessionLine.shown }}</span>
               <span class="visually-hidden">{{ sessionLine.spoken }}</span>
             </p>
-            <p v-if="consumed" class="access__note">Твоя анкета сохранится для другого кода.</p>
+            <p v-if="consumed && !activate" class="access__note">Твоя анкета сохранится для другого кода.</p>
             <p v-else class="access__under">
               <button class="access__text-button" type="button" @click="useOtherCode">Использовать другой код</button>
             </p>
@@ -430,7 +450,7 @@ onBeforeUnmount(() => {
     </div>
 
     <footer class="access__foot">
-      <p class="access__privacy">Ответы хранятся только в этой вкладке.</p>
+      <p v-if="!activate" class="access__privacy">Ответы хранятся только в этой вкладке.</p>
       <MotionToggle class="access__toggle" />
     </footer>
   </motion.main>

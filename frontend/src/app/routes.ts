@@ -41,7 +41,7 @@ export const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'login', component: StubView, meta: { screen: 'SCR-08', title: 'Вход по почте', scene: 'quiet', slice: '7' } },
   { path: '/login/verify', name: 'login-verify', component: StubView, meta: { screen: 'SCR-08', title: 'Код из письма', scene: 'quiet', slice: '7' } },
   { path: '/account', name: 'account', component: StubView, meta: { screen: 'SCR-09', title: 'Кабинет', scene: 'quiet', slice: '7' } },
-  { path: '/activate', name: 'activate', component: StubView, meta: { screen: 'SCR-10', title: 'Активация кода', scene: 'access', slice: '5' } },
+  { path: '/activate', name: 'activate', component: AccessView, props: { variant: 'activate' }, meta: { screen: 'SCR-10', title: 'Активация кода', scene: 'access', slice: '11' } },
   { path: '/natal-chart', name: 'natal-chart', component: StubView, meta: { screen: 'SCR-11', title: 'Натальная карта', scene: 'quiet', slice: '11' } },
   { path: '/example', name: 'example', component: StubView, meta: { screen: 'SCR-12', title: 'Пример разбора', scene: 'quiet', slice: '11' } },
   { path: '/support', name: 'support', component: StubView, meta: { screen: 'SCR-13', title: 'Поддержка', scene: 'quiet', slice: '11' } },

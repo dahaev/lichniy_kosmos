@@ -508,3 +508,72 @@ describe('AccessView: an open code session (А8)', () => {
     expect(buttonByText('Заменить')).toBeUndefined()
   })
 })
+
+describe('AccessView: SCR-10 /activate', () => {
+  async function openActivate(withDraft: boolean) {
+    if (!withDraft) useIntakeDraft().reset()
+    const router = createAppRouter(createMemoryHistory())
+    await router.push('/')
+    await router.push('/activate')
+    expect(router.currentRoute.value.path).toBe('/activate')
+    const wrapper = mount(AccessView, { attachTo: document.body, props: { variant: 'activate' }, global: { plugins: [router] } })
+    return { router, wrapper }
+  }
+
+  it('shows its own heading, no intake progress and no tab-storage note', async () => {
+    await openActivate(false)
+    await entry()
+    expect(document.querySelector('h1')?.textContent).toContain('Код активации.')
+    expect(document.querySelector('.access__progress')).toBeNull()
+    expect(document.querySelector('.access__privacy')).toBeNull()
+  })
+
+  it('leads a free code into the intake when the tab holds no draft', async () => {
+    const { router } = await openActivate(false)
+    await entry()
+    await submitCode(syntheticCodes.available)
+    await vi.waitFor(() => {
+      expect(primary()?.textContent.trim()).toBe('Продолжить')
+    })
+    primary()?.click()
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.fullPath).toBe('/create?step=name')
+    })
+  })
+
+  it('leads a free code to the consent when a checked draft is complete', async () => {
+    const { router } = await openActivate(true)
+    await entry()
+    await submitCode(syntheticCodes.available)
+    await vi.waitFor(() => {
+      expect(primary()?.textContent.trim()).toBe('Продолжить')
+    })
+    primary()?.click()
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/create/consent')
+    })
+  })
+
+  it('opens the reading of a used code and returns «Назад» to the home page', async () => {
+    const { router } = await openActivate(false)
+    await entry()
+    await submitCode(syntheticCodes.consumed)
+    await vi.waitFor(() => {
+      expect(primary()?.textContent.trim()).toBe('Открыть разбор')
+    })
+    expect(document.querySelector('.access__note')).toBeNull()
+    primary()?.click()
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/orders/00000000-0000-4000-8000-0000000d0001')
+    })
+  })
+
+  it('goes back to the home page', async () => {
+    const { router } = await openActivate(false)
+    await entry()
+    buttonByText('Назад')?.click()
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe('/')
+    })
+  })
+})
