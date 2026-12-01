@@ -4,13 +4,32 @@ import { nextDelay, readOrder, retryDelay, serverPhaseOf, type Order, type ReadR
 
 export type OrderReadError = 'unauthenticated' | 'not_found'
 
+/*
+ * SCR-06 → SCR-07 of the same order (M08): the order SCR-06 has just read is
+ * handed over in memory, so the result draws its chart in the first frame
+ * instead of waiting for a network round trip with an empty sky. It is read
+ * again from the server at once; nothing is stored, and a hand-over is taken
+ * only once and only for the same id.
+ */
+let handed: Order | null = null
+
+export function handOrderOver(order: Order): void {
+  handed = order
+}
+
+function takeHandedOrder(id: string): Order | null {
+  const order = handed?.id === id ? handed : null
+  handed = null
+  return order
+}
+
 type Reader = (id: string, etag: string | null, signal: AbortSignal) => Promise<ReadResult>
 
 /**
  * Polls GET /api/v1/orders/{id} on the schedule of SCR-06 §0.4, shared with
  * SCR-07. The server is the only source of truth: the order lives in memory,
- * never in Pinia or storage. One request at a time; paused in hidden tabs
- * and read at once on return; stopped on 401/404, `ready` and
+ * never in Pinia or storage (a hand-over from SCR-06 is memory too). One
+ * request at a time; paused in hidden tabs and read at once on return; stopped on 401/404, `ready` and
  * `failed_retryable`.
  */
 export function useOrderStatus(id: Ref<string>, read: Reader = readOrder) {
@@ -98,7 +117,7 @@ export function useOrderStatus(id: Ref<string>, read: Reader = readOrder) {
     () => {
       controller?.abort()
       inFlight = false
-      order.value = null
+      order.value = takeHandedOrder(id.value)
       etag = null
       unchanged = 0
       failures = 0

@@ -19,6 +19,8 @@ async function enableApiMocks(): Promise<void> {
 
 async function bootstrap(): Promise<void> {
   await enableApiMocks()
+  // Dev only: remember `?cinema=v2|v3` from any page, so the SCR-06 choice survives the path to it.
+  if (import.meta.env.DEV) (await import('./features/creation/v3/cinemaV3')).cinemaVersion()
 
   const app = createApp(App)
   const router = createAppRouter()

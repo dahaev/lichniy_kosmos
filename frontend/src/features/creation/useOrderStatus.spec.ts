@@ -4,7 +4,7 @@ import { createApp, ref } from 'vue'
 import { chartFixture } from '@/mocks/chartFixtures'
 
 import type { Order, ReadResult } from './orderStatus'
-import { useOrderStatus } from './useOrderStatus'
+import { handOrderOver, useOrderStatus } from './useOrderStatus'
 
 function order(status: Order['status']): Order {
   return {
@@ -99,5 +99,25 @@ describe('useOrderStatus', () => {
     unmount()
     await vi.advanceTimersByTimeAsync(60_000)
     expect(read).toHaveBeenCalledTimes(1)
+  })
+
+  it('starts from an order handed over by SCR-06 for the same id, once, and still reads the server', async () => {
+    const read = vi.fn(() => Promise.resolve<ReadResult>({ kind: 'order', order: order('ready'), etag: '"b"' }))
+    handOrderOver(order('illustrating'))
+    const first = mount(read)
+    expect(first.state.order.value?.status).toBe('illustrating')
+    expect(read).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(first.state.order.value?.status).toBe('ready')
+    first.unmount()
+
+    const second = mount(read)
+    expect(second.state.order.value).toBeNull()
+    second.unmount()
+
+    handOrderOver({ ...order('writing'), id: 'other' })
+    const third = mount(read)
+    expect(third.state.order.value).toBeNull()
+    third.unmount()
   })
 })

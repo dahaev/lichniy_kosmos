@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { motion } from 'motion-v'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useRouteFocus } from '@/app/useRouteFocus'
 import { RINGS, tryChartGeometry } from '@/chart/chartGeometry'
@@ -18,7 +18,9 @@ import PrimaryCTA from '@/ui/PrimaryCTA.vue'
 import { creationTexts, primaryAction, profileLine, statusText } from './creation'
 import { mergePhase, phaseAt, planCreation, timing, type CreationMode, type RenderPhase } from './creationTimeline'
 import { markSeen, wasSeen } from './orderStatus'
-import { useOrderStatus } from './useOrderStatus'
+import { handOrderOver, useOrderStatus } from './useOrderStatus'
+import { cinemaVersion, replayRequested, revealTitle, skyTitle, withV3Timing } from './v3/cinemaV3'
+import CreationCinemaV3 from './v3/CreationCinemaV3.vue'
 
 // SCR-06 «Циферблат рождения» (Р-D33): the three orbits of the access frame
 // become the rings of the instrument, the bodies light up behind their real
@@ -50,8 +52,12 @@ const frozenAt = (() => {
   return Number.isFinite(value) && value >= 0 ? value : 0
 })()
 
+/** V3 is the approved default (CREATIVE-01); V2 is the fallback (VITE_CREATION_CINEMA=v2, or ?cinema=v2 in dev). Replay is dev only. */
+const v3On = cinemaVersion() === 'v3'
+const replay = replayRequested()
+
 /** A repeated visit, a paused scene or reduced motion open on the final frame (§0.3, §0.10). */
-const skipped = ref(frozenAt === null && (wasSeen(id.value) || scene.motionPaused || prefersReduced.value))
+const skipped = ref(frozenAt === null && ((wasSeen(id.value) && !replay) || scene.motionPaused || prefersReduced.value))
 const gateOpen = ref(false)
 const renderPhase = ref<RenderPhase>('initial')
 const mountedAt = performance.now()
@@ -95,11 +101,28 @@ const mode = computed<CreationMode>(() => {
   return scene.tier === 'high' || scene.tier === 'medium' ? 'full' : 'lite'
 })
 
-const plan = computed(() => (geometry.value ? planCreation(geometry.value, mode.value, { trails: scene.tier === 'high' }) : null))
+const plan = computed(() => {
+  if (!geometry.value) return null
+  const p = planCreation(geometry.value, mode.value, { trails: scene.tier === 'high' })
+  return v3On && p.mode !== 'reduced' ? withV3Timing(p) : p
+})
+/** V3 stages the wheel itself; reduced motion, a skip and a repeated visit end on the same final frame as V2. */
+const cinema = computed(() => v3On && mode.value !== 'reduced')
 const phase = computed(() => mergePhase(renderPhase.value, serverPhase.value === 'ready'))
 const revealed = computed(() => phase.value === 'chart_reveal' || phase.value === 'ambient' || phase.value === 'complete')
 const calm = computed(() => phase.value === 'ambient' || phase.value === 'complete')
 const built = computed(() => calm.value && geometry.value !== null && error.value === null)
+
+/** The two-line title: V2 «Строим / твою карту.» → «Твоя карта / построена.»; V3 names the sky, then the person. */
+const title = computed(() => {
+  if (!v3On) return built.value ? { line: creationTexts.builtTitle, accent: creationTexts.builtTitleAccent } : { line: creationTexts.title, accent: creationTexts.titleAccent }
+  const o = order.value
+  if (o && (built.value || (revealed.value && geometry.value))) return revealTitle(o.profile.time)
+  if (o && !error.value) return skyTitle(o.profile)
+  return { line: creationTexts.title, accent: creationTexts.titleAccent }
+})
+/** V3, acts I–III: the interface steps back while the sky is built. */
+const cinematic = computed(() => cinema.value && !revealed.value && error.value === null)
 
 const layoutStyle = computed(() => {
   const w = wheel.value
@@ -203,7 +226,24 @@ watch(canSkip, async (can) => {
 const unwatchFirst = watch(order, (current) => {
   if (!current) return
   unwatchFirst()
-  if (current.status === 'ready' && frozenAt === null) void router.replace({ name: 'order', params: { id: id.value } })
+  if (current.status === 'ready' && frozenAt === null && !replay) void router.replace({ name: 'order', params: { id: id.value } })
+})
+
+/*
+ * M08: leaving for the result of this order, the chart stays where it is —
+ * SCR-07 draws the same wheel in the same place (SCR-07 C-E2) — and only the
+ * words around it change. Any other way out fades the whole screen. The
+ * classes are set on the element at once: the route exit happens before the
+ * next render of this view.
+ */
+onBeforeRouteLeave((to) => {
+  const main = document.getElementById('main')
+  const current = order.value
+  const toResult = current !== null && to.name === 'order' && String(to.params.id) === id.value
+  if (toResult) handOrderOver(current)
+  // Mid-choreography the wheel is still tilted or half-drawn: settle it on the final frame (the 200 ms swap) within the exit.
+  if (toResult && !calm.value) skip()
+  main?.classList.add(toResult ? 'is-handoff' : 'is-leaving')
 })
 
 const RETURN_KEY = 'lk.login.return'
@@ -261,15 +301,29 @@ onBeforeUnmount(() => {
   <motion.main
     id="main"
     class="creation"
-    :class="{ 'creation--stacked': stacked, 'creation--wide': !stacked }"
+    :class="{ 'creation--stacked': stacked, 'creation--wide': !stacked, 'creation--cinema': cinematic, 'creation--v3': cinema }"
     :initial="{ opacity: 0 }"
     :animate="{ opacity: 1, transition: { duration: 0.6, delay: 0.2 } }"
-    :exit="{ opacity: 0, transition: { duration: 0.24 } }"
+    :exit="{ opacity: 0.99, transition: { duration: 0.26 } }"
     :style="layoutStyle"
   >
     <div v-if="wheel && geometry && gateOpen" ref="wheelBox" class="creation__wheel">
       <Transition name="creation-swap">
+        <CreationCinemaV3
+          v-if="cinema"
+          :key="`v3-${mode}`"
+          class="creation__chart"
+          :geometry="geometry"
+          :size="wheel.size"
+          :planet="planet"
+          :show-degrees="showDegrees"
+          :elapsed="frozenAt ?? 0"
+          :paused="frozenAt !== null"
+          :lite="mode === 'lite'"
+          :breathe="calm && !scene.motionPaused && !prefersReduced"
+        />
         <ChartWheel
+          v-else
           :key="mode"
           class="creation__chart"
           :geometry="geometry"
@@ -315,17 +369,25 @@ onBeforeUnmount(() => {
       <template v-else>
         <h1 ref="heading" class="creation__title" tabindex="-1">
           <Transition name="creation-title" mode="out-in">
-            <span :key="built ? 'built' : 'building'" class="creation__title-swap">
-              <span class="creation__title-line">{{ built ? creationTexts.builtTitle : creationTexts.title }}</span>
-              <span class="creation__title-accent">{{ built ? creationTexts.builtTitleAccent : creationTexts.titleAccent }}</span>
+            <span :key="title.line" class="creation__title-swap">
+              <span class="creation__title-line">{{ title.line }}</span>
+              <span class="creation__title-accent">{{ title.accent }}</span>
             </span>
           </Transition>
         </h1>
-        <p class="creation__lead" :class="{ 'is-pending': !profile }">{{ profile ?? '\u00a0' }}</p>
+        <p class="creation__lead" :class="{ 'is-pending': !profile || cinematic }">{{ profile ?? '\u00a0' }}</p>
 
+        <!--
+          A status change must not move the column: the pulse keeps its slot (it rests as a still
+          hairline once the server stops working) and the old and new texts cross-fade in one cell.
+        -->
         <p class="creation__status" role="status">
-          <span v-if="active" class="creation__pulse" aria-hidden="true" />
-          <span :key="status" class="creation__status-text">{{ status }}</span>
+          <span class="creation__pulse" :class="{ 'is-idle': !active }" aria-hidden="true" />
+          <span class="creation__status-slot">
+            <Transition name="creation-status" appear>
+              <span :key="status" class="creation__status-text">{{ status }}</span>
+            </Transition>
+          </span>
           <span v-if="connection === 'retrying'" class="creation__retry">{{ creationTexts.retrying }}</span>
         </p>
 
@@ -391,6 +453,13 @@ onBeforeUnmount(() => {
   min-height: 100svh;
   padding: 0 var(--cosmos-page-gutter);
   overflow-x: clip;
+}
+
+/* Route exit (see onBeforeRouteLeave): the presence holds the screen 260 ms while its parts fade. */
+.creation.is-leaving > *,
+.creation.is-handoff > :not(.creation__wheel) {
+  opacity: 0;
+  transition: opacity 240ms var(--cosmos-ease-out);
 }
 
 /* The wheel is pinned to the scene, not to the page: the WebGL rings and the SVG must stay one picture. */
@@ -524,12 +593,34 @@ onBeforeUnmount(() => {
   line-height: 1.45;
 }
 
-.creation__status-text {
+.creation__status-slot {
+  display: grid;
   flex: 1 1 0;
   min-width: 0;
   max-width: 40ch;
+}
+
+.creation__status-text {
+  grid-area: 1 / 1;
   text-wrap: pretty;
-  animation: creation-note-in var(--cosmos-dur-micro) var(--cosmos-ease-out) both;
+}
+
+.creation-status-enter-active {
+  /* No delay: the new status lands in the same moment as the action it brings (review P2-4). */
+  transition: opacity 360ms var(--cosmos-ease-out), transform 360ms var(--cosmos-ease-out);
+}
+
+.creation-status-leave-active {
+  transition: opacity 200ms var(--cosmos-ease-out);
+}
+
+.creation-status-enter-from {
+  opacity: 0;
+  transform: translateY(3px);
+}
+
+.creation-status-leave-to {
+  opacity: 0;
 }
 
 .creation__retry {
@@ -553,7 +644,13 @@ onBeforeUnmount(() => {
   inset: 0;
   background: var(--cosmos-gold-pale);
   animation: creation-pulse 1.4s var(--cosmos-ease-in-out) infinite;
+  transition: opacity 400ms var(--cosmos-ease-out);
   content: "";
+}
+
+.creation__pulse.is-idle::after {
+  opacity: 0;
+  animation-play-state: paused;
 }
 
 .creation__actions {
@@ -561,7 +658,8 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 28px;
-  min-height: var(--cosmos-target-min);
+  /* As tall as the CTA from the start: «Читать разбор» replacing the skip link must not grow the centred column. */
+  min-height: max(var(--cosmos-target-min), var(--cta-height, 58px));
   margin-top: 18px;
 }
 
@@ -799,6 +897,10 @@ onBeforeUnmount(() => {
   font-size: max(15px, calc(16 * var(--u)));
 }
 
+.creation--wide .creation__actions {
+  --cta-height: calc(58 * var(--u));
+}
+
 .creation--wide .creation__cta {
   --cta-width: calc(260 * var(--u));
   --cta-height: calc(58 * var(--u));
@@ -822,6 +924,21 @@ onBeforeUnmount(() => {
   --toggle-font: max(11px, calc(11.5 * var(--u)));
 }
 
+/* V3: while the sky is built, the way home steps back; status, skip and the pause control (WCAG 2.2.2) stay. */
+.creation__top {
+  transition: opacity 900ms var(--cosmos-ease-out);
+}
+
+.creation--cinema .creation__top {
+  opacity: 0.4;
+}
+
+/* V3: the table and notes follow the new title after a short silence. */
+.creation--v3 .creation__notes,
+.creation--v3 .creation__positions {
+  animation-delay: 700ms;
+}
+
 @keyframes creation-note-in {
   from {
     opacity: 0;
@@ -840,7 +957,15 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .creation__status-text,
+  .creation-status-enter-active,
+  .creation-status-leave-active {
+    transition: opacity 200ms linear;
+  }
+
+  .creation-status-enter-from {
+    transform: none;
+  }
+
   .creation__cta,
   .creation__notes,
   .creation__positions {

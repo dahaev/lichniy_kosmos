@@ -617,7 +617,8 @@ onMounted(() => { markShown(id.value); })
  * follows. Only opacity, transform and clip-path animate.
  */
 .result--fromCreation .result__wheel {
-  animation: result-fade 200ms var(--cosmos-ease-out) both;
+  /* M08: SCR-06 keeps its wheel on screen until this one replaces it in the same place (order handed over in memory). */
+  animation: none;
 }
 
 .result--fromCreation .result__title-line,
