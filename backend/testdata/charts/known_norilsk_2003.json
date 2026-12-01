@@ -1,0 +1,166 @@
+{
+  "version": "natal/2",
+  "mode": "known",
+  "time_basis": {
+    "reference_moment": "birth_moment"
+  },
+  "bodies": [
+    {
+      "id": "sun",
+      "reference_longitude": 248.4464,
+      "sign": "sagittarius",
+      "possible_signs": [
+        "sagittarius"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "moon",
+      "reference_longitude": 342.7595,
+      "sign": "pisces",
+      "possible_signs": [
+        "pisces"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "mercury",
+      "reference_longitude": 267.5671,
+      "sign": "sagittarius",
+      "possible_signs": [
+        "sagittarius"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "venus",
+      "reference_longitude": 275.0099,
+      "sign": "capricorn",
+      "possible_signs": [
+        "capricorn"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "mars",
+      "reference_longitude": 351.3547,
+      "sign": "pisces",
+      "possible_signs": [
+        "pisces"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "jupiter",
+      "reference_longitude": 167.1314,
+      "sign": "virgo",
+      "possible_signs": [
+        "virgo"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "saturn",
+      "reference_longitude": 102.0786,
+      "sign": "cancer",
+      "possible_signs": [
+        "cancer"
+      ],
+      "retrograde": true
+    },
+    {
+      "id": "uranus",
+      "reference_longitude": 329.1104,
+      "sign": "aquarius",
+      "possible_signs": [
+        "aquarius"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "neptune",
+      "reference_longitude": 310.8292,
+      "sign": "aquarius",
+      "possible_signs": [
+        "aquarius"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "pluto",
+      "reference_longitude": 259.3347,
+      "sign": "sagittarius",
+      "possible_signs": [
+        "sagittarius"
+      ],
+      "retrograde": false
+    }
+  ],
+  "aspects": [
+    {
+      "a": "sun",
+      "b": "moon",
+      "kind": "square",
+      "orb_deg": 4.31
+    },
+    {
+      "a": "sun",
+      "b": "neptune",
+      "kind": "sextile",
+      "orb_deg": 2.38
+    },
+    {
+      "a": "moon",
+      "b": "jupiter",
+      "kind": "opposition",
+      "orb_deg": 4.37
+    },
+    {
+      "a": "moon",
+      "b": "saturn",
+      "kind": "trine",
+      "orb_deg": 0.68
+    },
+    {
+      "a": "mercury",
+      "b": "venus",
+      "kind": "conjunction",
+      "orb_deg": 7.44
+    },
+    {
+      "a": "mercury",
+      "b": "uranus",
+      "kind": "sextile",
+      "orb_deg": 1.54
+    },
+    {
+      "a": "venus",
+      "b": "saturn",
+      "kind": "opposition",
+      "orb_deg": 7.07
+    },
+    {
+      "a": "mars",
+      "b": "jupiter",
+      "kind": "opposition",
+      "orb_deg": 4.22
+    },
+    {
+      "a": "mars",
+      "b": "pluto",
+      "kind": "square",
+      "orb_deg": 2.02
+    },
+    {
+      "a": "jupiter",
+      "b": "pluto",
+      "kind": "square",
+      "orb_deg": 2.2
+    }
+  ],
+  "warnings": [
+    {
+      "code": "houses_unavailable"
+    }
+  ]
+}

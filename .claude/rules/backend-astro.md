@@ -14,10 +14,11 @@ paths:
 
 ## Правила
 
-- ASTRO-02 не начинается до закрытия Q4 (решение 36). Правила карты, не утверждённые в Q4, не реализуются по догадке.
+- Правила карты, не утверждённые в Q4, не реализуются по догадке. Применённые в ASTRO-02 уточнения Q4 и пороги — ARCH §12.5 (врезка ASTRO-02) и `docs/reports/ASTRO_02_IMPLEMENTATION_REPORT.md`.
 - `astro` — чистые функции: без I/O, БД, `net/http`, `platform` и других доменов. Импорты внутри `internal/astro/...` разрешены; depguard `astro-is-pure` сужается точечно вместе с первым production-пакетом, не глобально.
 - Интерфейс `Ephemeris` объявлен в `astro/natal`; адаптер движка — в `astro/ephemeris` и использует только разрешённую поверхность API (ASTRO-01 §9). `ObserverState`, `Set*`, `Reset`, `StateProvider` запрещены; прогрев Плутона — в конструкторе.
 - Округление 0.0001° — только при сериализации `Chart`; внутренние расчёты с полной точностью (ASTRO-01 §8 п. 3).
 - Golden-тесты Horizons работают без сети, допуски численные, не побитовые; эталон обновляется только новой выгрузкой Horizons с записью в `provenance.json`.
 - Сохранённые карты автоматически не пересчитываются.
-- PoC `backend/internal/astro/spike/astro01` — отдельный модуль вне CI; удаляется после переноса. Сетевые утилиты Horizons в production-дерево не переносятся.
+- PoC ASTRO-01 перенесён и удалён (ASTRO-02). Сетевые утилиты Horizons и Swiss Ephemeris в production-дерево и `go.mod` не попадают; эталон домов готовится офлайн `backend/testdata/houses/gen_swisseph.py`.
+- depguard: `astro-is-pure` (вкл. тесты) и `astro-dependencies` (production: stdlib, `astronomy-go`, `internal/astro`).

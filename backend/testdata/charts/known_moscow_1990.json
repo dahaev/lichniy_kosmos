@@ -1,0 +1,254 @@
+{
+  "version": "natal/2",
+  "mode": "known",
+  "time_basis": {
+    "reference_moment": "birth_moment"
+  },
+  "bodies": [
+    {
+      "id": "sun",
+      "reference_longitude": 83.8707,
+      "sign": "gemini",
+      "possible_signs": [
+        "gemini"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "moon",
+      "reference_longitude": 341.7524,
+      "sign": "pisces",
+      "possible_signs": [
+        "pisces"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "mercury",
+      "reference_longitude": 65.2277,
+      "sign": "gemini",
+      "possible_signs": [
+        "gemini"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "venus",
+      "reference_longitude": 48.4589,
+      "sign": "taurus",
+      "possible_signs": [
+        "taurus"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "mars",
+      "reference_longitude": 10.8463,
+      "sign": "aries",
+      "possible_signs": [
+        "aries"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "jupiter",
+      "reference_longitude": 105.8308,
+      "sign": "cancer",
+      "possible_signs": [
+        "cancer"
+      ],
+      "retrograde": false
+    },
+    {
+      "id": "saturn",
+      "reference_longitude": 294.0477,
+      "sign": "capricorn",
+      "possible_signs": [
+        "capricorn"
+      ],
+      "retrograde": true
+    },
+    {
+      "id": "uranus",
+      "reference_longitude": 278.1745,
+      "sign": "capricorn",
+      "possible_signs": [
+        "capricorn"
+      ],
+      "retrograde": true
+    },
+    {
+      "id": "neptune",
+      "reference_longitude": 283.7236,
+      "sign": "capricorn",
+      "possible_signs": [
+        "capricorn"
+      ],
+      "retrograde": true
+    },
+    {
+      "id": "pluto",
+      "reference_longitude": 225.4077,
+      "sign": "scorpio",
+      "possible_signs": [
+        "scorpio"
+      ],
+      "retrograde": true
+    }
+  ],
+  "aspects": [
+    {
+      "a": "moon",
+      "b": "jupiter",
+      "kind": "trine",
+      "orb_deg": 4.08
+    },
+    {
+      "a": "moon",
+      "b": "uranus",
+      "kind": "sextile",
+      "orb_deg": 3.58
+    },
+    {
+      "a": "moon",
+      "b": "neptune",
+      "kind": "sextile",
+      "orb_deg": 1.97
+    },
+    {
+      "a": "moon",
+      "b": "pluto",
+      "kind": "trine",
+      "orb_deg": 3.66
+    },
+    {
+      "a": "venus",
+      "b": "jupiter",
+      "kind": "sextile",
+      "orb_deg": 2.63
+    },
+    {
+      "a": "venus",
+      "b": "saturn",
+      "kind": "trine",
+      "orb_deg": 5.59
+    },
+    {
+      "a": "venus",
+      "b": "neptune",
+      "kind": "trine",
+      "orb_deg": 4.74
+    },
+    {
+      "a": "venus",
+      "b": "pluto",
+      "kind": "opposition",
+      "orb_deg": 3.05
+    },
+    {
+      "a": "mars",
+      "b": "jupiter",
+      "kind": "square",
+      "orb_deg": 4.98
+    },
+    {
+      "a": "mars",
+      "b": "uranus",
+      "kind": "square",
+      "orb_deg": 2.67
+    },
+    {
+      "a": "mars",
+      "b": "neptune",
+      "kind": "square",
+      "orb_deg": 2.88
+    },
+    {
+      "a": "jupiter",
+      "b": "uranus",
+      "kind": "opposition",
+      "orb_deg": 7.66
+    },
+    {
+      "a": "jupiter",
+      "b": "neptune",
+      "kind": "opposition",
+      "orb_deg": 2.11
+    },
+    {
+      "a": "jupiter",
+      "b": "pluto",
+      "kind": "trine",
+      "orb_deg": 0.42
+    },
+    {
+      "a": "uranus",
+      "b": "neptune",
+      "kind": "conjunction",
+      "orb_deg": 5.55
+    },
+    {
+      "a": "neptune",
+      "b": "pluto",
+      "kind": "sextile",
+      "orb_deg": 1.68
+    }
+  ],
+  "houses": [
+    {
+      "number": 1,
+      "longitude": 135.927
+    },
+    {
+      "number": 2,
+      "longitude": 152.1336
+    },
+    {
+      "number": 3,
+      "longitude": 174.0344
+    },
+    {
+      "number": 4,
+      "longitude": 205.2115
+    },
+    {
+      "number": 5,
+      "longitude": 246.9603
+    },
+    {
+      "number": 6,
+      "longitude": 286.775
+    },
+    {
+      "number": 7,
+      "longitude": 315.927
+    },
+    {
+      "number": 8,
+      "longitude": 332.1336
+    },
+    {
+      "number": 9,
+      "longitude": 354.0344
+    },
+    {
+      "number": 10,
+      "longitude": 25.2115
+    },
+    {
+      "number": 11,
+      "longitude": 66.9603
+    },
+    {
+      "number": 12,
+      "longitude": 106.775
+    }
+  ],
+  "angles": {
+    "asc": 135.927,
+    "mc": 25.2115,
+    "dsc": 315.927,
+    "ic": 205.2115
+  },
+  "warnings": []
+}

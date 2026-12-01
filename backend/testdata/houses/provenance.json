@@ -1,0 +1,13 @@
+{
+  "purpose": "Independent Placidus/ASC/MC reference for internal/astro/houses (ARCH §12.5 Q4-d п. 2)",
+  "tool": "backend/testdata/houses/gen_swisseph.py",
+  "tool_sha256": "e814451d576e03889d67c9d0301b8108596e76e9d1acbc4e312df085e6451953",
+  "library": "pyswisseph 2.10.3.2 (Swiss Ephemeris 2.10.03), python3 venv, macOS arm64",
+  "function": "swe.houses_armc(armc, lat, eps, b'P')",
+  "inputs": "RAMC (deg), true obliquity (deg), geographic latitude (deg); no time scales or ephemeris involved",
+  "rows": 536,
+  "output": "swisseph_placidus.csv",
+  "output_sha256": "7e772add731d9e9a29cd2cfea8be6a808de03d3fcbc5566f97ba37f1cfb01b05",
+  "generated_utc": "2026-12-01",
+  "note": "Swiss Ephemeris (AGPL/commercial) is an offline developer tool only; it is not in go.mod and not used in production. Regenerate only with this script and update this file."
+}

@@ -20,8 +20,14 @@ linters:
     # checked by internal/archtest.
     depguard:
       rules:
+        # ASTRO-01 §9: packages inside internal/astro may import each other;
+        # every other internal package, the database and the network stay
+        # forbidden (tests included).
         astro-is-pure:
           files: ["**/internal/astro/**"]
+          list-mode: lax
+          allow:
+            - github.com/dahaev/lichniy_kosmos/backend/internal/astro
           deny:
             - pkg: github.com/dahaev/lichniy_kosmos/backend/internal
               desc: astro is pure computation without project dependencies
@@ -29,6 +35,14 @@ linters:
               desc: astro has no I/O
             - pkg: net/http
               desc: astro has no I/O
+        # Production astro code depends only on the standard library and the
+        # approved ephemeris engine (ASTRO-01 §8 п. 1).
+        astro-dependencies:
+          files: ["**/internal/astro/**", "!$test"]
+          allow:
+            - $gostd
+            - github.com/codermana/astronomy-go
+            - github.com/dahaev/lichniy_kosmos/backend/internal/astro
         generation-does-not-know-orders:
           files: ["**/internal/generation/**"]
           deny:

@@ -4,6 +4,10 @@
 
 @AGENTS.md
 
+## Продуктовый принцип
+
+«Основная ценность продукта — визуал, motion design, персональная текстовая интерпретация и эмоциональный пользовательский опыт. Технические решения должны обеспечивать корректность и надёжность MVP без избыточного усложнения. Приоритет — работающий пользовательский сценарий».
+
 ## Источники истины (по приоритету)
 
 1. `docs/PROJECT_DECISIONS.md` — решения владельца; перекрывают всё остальное.
@@ -75,6 +79,6 @@ cd e2e && npx playwright test --project=smoke smoke/intake.spec.ts
 ## Прочее
 
 - Отчёты по срезам — `docs/reports/`; журналы экранов — `docs/frontend/screens/`.
-- `backend/internal/astro/spike/astro01` — отдельный Go-модуль, тесты из его каталога; правила астрономии — `.claude/rules/backend-astro.md`.
+- Астрономическое ядро — `backend/internal/astro/{natal,ephemeris,houses}` (ASTRO-02); эталоны — `backend/testdata/{ephemeris,houses,charts}`, golden-карты обновляются `go test ./internal/astro/natal -run TestGoldenCharts -update`; правила — `.claude/rules/backend-astro.md`.
 - `assets-src/` — мастер-файлы (Git LFS); `*.temp-not-for-production.*` — временные.
 - Production: `deploy/compose.yaml`, `deploy/Dockerfile`, runbook `deploy/ops/README.md`.

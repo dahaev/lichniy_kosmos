@@ -1,0 +1,208 @@
+{
+  "version": "natal/2",
+  "mode": "range",
+  "time_basis": {
+    "reference_moment": "interval_midpoint",
+    "uncertainty_minutes": 60
+  },
+  "bodies": [
+    {
+      "id": "sun",
+      "reference_longitude": 339.9575,
+      "sign": "pisces",
+      "possible_signs": [
+        "pisces"
+      ],
+      "retrograde": false,
+      "longitude_range": {
+        "from": 339.9156,
+        "to": 339.9994
+      }
+    },
+    {
+      "id": "moon",
+      "reference_longitude": 313.7918,
+      "sign": "aquarius",
+      "possible_signs": [
+        "aquarius"
+      ],
+      "retrograde": false,
+      "longitude_range": {
+        "from": 313.2956,
+        "to": 314.2879
+      }
+    },
+    {
+      "id": "mercury",
+      "reference_longitude": 332.845,
+      "sign": "pisces",
+      "possible_signs": [
+        "pisces"
+      ],
+      "retrograde": false,
+      "longitude_range": {
+        "from": 332.7708,
+        "to": 332.9192
+      }
+    },
+    {
+      "id": "venus",
+      "reference_longitude": 312.5283,
+      "sign": "aquarius",
+      "possible_signs": [
+        "aquarius"
+      ],
+      "retrograde": false,
+      "longitude_range": {
+        "from": 312.4768,
+        "to": 312.5797
+      }
+    },
+    {
+      "id": "mars",
+      "reference_longitude": 231.6607,
+      "sign": "scorpio",
+      "possible_signs": [
+        "scorpio"
+      ],
+      "retrograde": false,
+      "longitude_range": {
+        "from": 231.6469,
+        "to": 231.6746
+      }
+    },
+    {
+      "id": "jupiter",
+      "reference_longitude": 277.7399,
+      "sign": "capricorn",
+      "possible_signs": [
+        "capricorn"
+      ],
+      "retrograde": false,
+      "longitude_range": {
+        "from": 277.7332,
+        "to": 277.7465
+      }
+    },
+    {
+      "id": "saturn",
+      "reference_longitude": 226.3645,
+      "sign": "scorpio",
+      "possible_signs": [
+        "scorpio"
+      ],
+      "retrograde": true,
+      "longitude_range": {
+        "from": 226.3641,
+        "to": 226.3649
+      }
+    },
+    {
+      "id": "uranus",
+      "reference_longitude": 253.4203,
+      "sign": "sagittarius",
+      "possible_signs": [
+        "sagittarius"
+      ],
+      "retrograde": false,
+      "longitude_range": {
+        "from": 253.4196,
+        "to": 253.4211
+      }
+    },
+    {
+      "id": "neptune",
+      "reference_longitude": 271.1155,
+      "sign": "capricorn",
+      "possible_signs": [
+        "capricorn"
+      ],
+      "retrograde": false,
+      "longitude_range": {
+        "from": 271.1147,
+        "to": 271.1163
+      }
+    },
+    {
+      "id": "pluto",
+      "reference_longitude": 211.9528,
+      "sign": "scorpio",
+      "possible_signs": [
+        "scorpio"
+      ],
+      "retrograde": true,
+      "longitude_range": {
+        "from": 211.9521,
+        "to": 211.9534
+      }
+    }
+  ],
+  "aspects": [
+    {
+      "a": "sun",
+      "b": "mercury",
+      "kind": "conjunction"
+    },
+    {
+      "a": "sun",
+      "b": "jupiter",
+      "kind": "sextile"
+    },
+    {
+      "a": "sun",
+      "b": "uranus",
+      "kind": "square"
+    },
+    {
+      "a": "moon",
+      "b": "venus",
+      "kind": "conjunction"
+    },
+    {
+      "a": "moon",
+      "b": "saturn",
+      "kind": "square"
+    },
+    {
+      "a": "moon",
+      "b": "uranus",
+      "kind": "sextile"
+    },
+    {
+      "a": "mercury",
+      "b": "neptune",
+      "kind": "sextile"
+    },
+    {
+      "a": "mercury",
+      "b": "pluto",
+      "kind": "trine"
+    },
+    {
+      "a": "venus",
+      "b": "saturn",
+      "kind": "square"
+    },
+    {
+      "a": "venus",
+      "b": "uranus",
+      "kind": "sextile"
+    },
+    {
+      "a": "mars",
+      "b": "saturn",
+      "kind": "conjunction"
+    },
+    {
+      "a": "jupiter",
+      "b": "neptune",
+      "kind": "conjunction"
+    },
+    {
+      "a": "neptune",
+      "b": "pluto",
+      "kind": "sextile"
+    }
+  ],
+  "warnings": []
+}

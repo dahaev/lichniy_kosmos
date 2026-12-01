@@ -3,7 +3,7 @@
 Статус: **принят владельцем 27.11.2026, технический вердикт PASS**. База: коммит `dc7e7f7` (контракт SCR-06 `0.4.0-6`).
 Связано: `ARCHITECTURE_MVP_v2.md` §12, §19; решения Q4 (промпт ASTRO-01); утверждённые решения — §8.
 
-Astronomy Engine на чистом Go (`codermana/astronomy-go`) выбран основой будущего production-движка. PoC остаётся изолированным и в production не переносился.
+Astronomy Engine на чистом Go (`codermana/astronomy-go`) выбран основой будущего production-движка. PoC перенесён в production-модуль `internal/astro` в ASTRO-02 (01.12.2026) и удалён; эталон — `backend/testdata/ephemeris/horizons/`, утилиты загрузки — в истории git (коммит `9826526`).
 
 ## 1. Что проверялось
 
@@ -127,6 +127,8 @@ PoC — отдельный вложенный Go-модуль `backend/internal/
 Визуализация SCR-06 может разрабатываться параллельно на моках утверждённого контракта `Chart` (OpenAPI `0.4.0-6`, MSW): решения ASTRO-01 контракт не меняют. Правило §8 п. 3 уже согласовано с инвариантами контракта, поэтому моки, соблюдающие их (`sign` ∈ `possible_signs`, `reference_longitude` внутри `longitude_range`, долготы в [0, 360)), остаются валидными для будущего сервера.
 
 ## Воспроизведение
+
+Исторические команды PoC (каталог удалён в ASTRO-02; исходники — коммит `9826526`). Актуальная проверка: `cd backend && go test -race ./internal/astro/...`.
 
 ```bash
 cd backend/internal/astro/spike/astro01
