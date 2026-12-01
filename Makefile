@@ -72,16 +72,22 @@ places-import: ## Replace the dev place directory with the dump in $(GEONAMES_DI
 run: ## Run the API server against the dev database
 	cd backend && go run ./cmd/cosmos serve
 
+N ?= 3
+
+.PHONY: dev-codes
+dev-codes: ## Issue N test activation codes in the dev database and print them (local only)
+	@cd backend && go run ./cmd/cosmos admin codes dev --size $(N)
+
 .PHONY: fe-dev
 fe-dev: ## Vite dev server with MSW mocks (no backend needed)
 	cd frontend && npm run dev
 
 .PHONY: fe-dev-intake
-fe-dev-intake: ## Vite: real places and profile checks via the backend, the rest on MSW
+fe-dev-intake: ## Vite: real places and profile checks via the backend, the rest on MSW (B1 stand)
 	cd frontend && npm run dev:intake
 
 .PHONY: fe-dev-api
-fe-dev-api: ## Vite dev server proxying to the real backend
+fe-dev-api: ## Vite without MSW, everything on the real backend (integration stand)
 	cd frontend && npm run dev:api
 
 ## --- Backend checks ------------------------------------------------------

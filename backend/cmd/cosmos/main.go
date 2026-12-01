@@ -1,5 +1,5 @@
 // Command cosmos is the single binary of Личный космос 2.0. Roles are selected
-// by subcommand; worker and admin arrive with the slices that need them.
+// by subcommand; worker arrives with slice 8.
 package main
 
 import (
@@ -37,7 +37,7 @@ func run(args []string) int {
 	case "version":
 		fmt.Println(version)
 		return 0
-	case "serve", "migrate", "places":
+	case "serve", "migrate", "places", "admin":
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n\n", args[0])
 		usage(os.Stderr)
@@ -62,6 +62,8 @@ func run(args []string) int {
 		err = app.Migrate(ctx, cfg, os.Stdout, args[1:])
 	case "places":
 		err = app.ImportPlaces(ctx, cfg, os.Stdout, args[1:])
+	case "admin":
+		err = app.AdminCodes(ctx, cfg, os.Stdout, args[1:])
 	}
 	if err != nil {
 		log.Error("command failed", slog.String("command", args[0]), slog.Any("error", err))
@@ -78,6 +80,7 @@ Commands:
   migrate up       apply pending database migrations
   migrate status   list migrations and their state
   places import DIR  replace the place directory with a GeoNames dump in DIR
+  admin codes …    owner code operations (create, issue, export, block, dev)
   version          print build version
 
 Configuration is read from COSMOS_* environment variables (see .env.example).

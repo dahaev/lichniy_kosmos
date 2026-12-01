@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const port = 5173
+// E2E_PORT moves the stand off 5173 when a manual dev server already runs there.
+const port = Number(process.env.E2E_PORT ?? 5173)
 const baseURL = `http://127.0.0.1:${port}`
 
 // The stand runs against the Vite dev server with MSW mocks, so E2E never
@@ -30,7 +31,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'npm run dev -- --host 127.0.0.1',
+    command: `npm run dev -- --host 127.0.0.1 --port ${String(port)}`,
     cwd: '../frontend',
     url: baseURL,
     reuseExistingServer: !process.env.CI,

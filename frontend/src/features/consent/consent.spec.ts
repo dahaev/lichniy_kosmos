@@ -68,7 +68,10 @@ describe('creationMode: closed unless every condition holds', () => {
     ['an empty consent version', { ...open, consent_version: '' }, true, true, 'blocked'],
     ['generation off', { ...open, features: { ...open.features, generation: false } }, true, true, 'generation_off'],
     ['legal_ready=false and generation off', { ...publicConfig, features: { ...publicConfig.features, generation: false } }, true, true, 'blocked'],
-    ['an open configuration of a real server (not the stand)', open, false, true, 'blocked'],
+    ['an open configuration of a production server', { ...open, environment: 'production' }, false, true, 'blocked'],
+    ['an open configuration of a staging server', { ...open, environment: 'staging' }, false, true, 'blocked'],
+    ['an open configuration of the local backend in a dev build', open, false, true, 'test'],
+    ['an open configuration of the local backend in a production build', open, false, false, 'blocked'],
     ['an open configuration claimed by a production build', open, true, false, 'blocked'],
     ['the stand with the explicit test configuration', open, true, true, 'test'],
   ])('%s → %s', (_name, config, mocked, devBuild, expected) => {

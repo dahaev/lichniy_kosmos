@@ -67,6 +67,8 @@ const statusBox = useTemplateRef<HTMLElement>('statusBox')
 
 const load = ref<Load>('checking')
 const mode = ref<CreationMode | null>(null)
+/** The test configuration came from MSW, not from the local backend (banner wording only). */
+const servedByMock = ref(true)
 const session = ref<CodeSession | null>(null)
 const consentVersion = ref('')
 const attempt = ref<OrderAttempt | null>(null)
@@ -184,6 +186,7 @@ function leave(location: RouteLocationRaw, toTheLeft: boolean, replace = false) 
 function applyConfig({ config, mocked }: ConfigRead, renew: boolean) {
   consentVersion.value = config.consent_version
   mode.value = creationMode({ config, mocked, devBuild: import.meta.env.DEV })
+  servedByMock.value = mocked
   const entitlementId = session.value?.entitlement.id
   if (mode.value !== 'test' || !entitlementId) {
     attempt.value = null
@@ -444,7 +447,7 @@ onBeforeUnmount(() => {
     <div class="consent__column">
       <ProgressStep class="consent__progress" :current="intakeSteps.length" :total="intakeSteps.length" done />
 
-      <component :is="TestBanner" v-if="TestBanner && mode === 'test'" />
+      <component :is="TestBanner" v-if="TestBanner && mode === 'test'" :mocked="servedByMock" />
 
       <h1 ref="heading" class="consent__title" tabindex="-1">
         <span class="consent__title-line">Последний шаг</span>

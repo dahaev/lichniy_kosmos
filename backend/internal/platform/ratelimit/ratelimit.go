@@ -1,7 +1,7 @@
 // Package ratelimit is an in-process fixed-window counter for public
 // endpoints (ARCHITECTURE_MVP_v2 §15.2). One process serves the API, so
 // memory is enough; limits that must survive restarts (OTP, code attempts)
-// use ops.rate_counters in their own slices.
+// use Store (ops.rate_counters).
 package ratelimit
 
 import (

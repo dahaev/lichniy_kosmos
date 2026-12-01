@@ -11,12 +11,17 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/dahaev/lichniy_kosmos/backend/internal/access"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/astro/ephemeris"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/httpapi"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/identity"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/intake"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/orders"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/places"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/platform/config"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/platform/postgres"
 	"github.com/dahaev/lichniy_kosmos/backend/internal/platform/ratelimit"
+	"github.com/dahaev/lichniy_kosmos/backend/internal/results"
 	"github.com/dahaev/lichniy_kosmos/backend/migrations"
 )
 
@@ -43,6 +48,23 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	warnIfNoPlaces(ctx, directory, log)
 
+	keys, err := codeKeys(cfg)
+	if err != nil {
+		return err
+	}
+	eph, err := ephemeris.New()
+	if err != nil {
+		return fmt.Errorf("ephemeris: %w", err)
+	}
+	accessSvc := access.NewService(pool, keys, time.Now)
+	ordersSvc := orders.NewService(pool, checker, eph, orders.Config{
+		Open:           cfg.LegalReady && cfg.FeatureGeneration,
+		ConsentVersion: cfg.ConsentVersion,
+	}, time.Now)
+	log.Info("order creation gate",
+		slog.Bool("legal_ready", cfg.LegalReady), slog.Bool("generation", cfg.FeatureGeneration),
+		slog.Bool("code_login", cfg.FeatureCodeLogin))
+
 	handler := httpapi.NewHandler(httpapi.Options{
 		Logger:       log,
 		ReadyTimeout: cfg.ReadyTimeout,
@@ -59,13 +81,30 @@ func Serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 				return nil
 			}},
 		},
-		Public:   httpapi.PublicConfig{Environment: string(cfg.Env)},
+		Public: httpapi.PublicConfig{
+			Environment:    string(cfg.Env),
+			Features:       httpapi.Features{CodeLogin: cfg.FeatureCodeLogin, Generation: cfg.FeatureGeneration},
+			ConsentVersion: cfg.ConsentVersion,
+			LegalReady:     cfg.LegalReady,
+		},
 		Places:   directory,
 		Profiles: checker,
 		// Search runs on each typed letter (debounced); a review check runs once.
 		PlaceLimit:   ratelimit.New(120, time.Minute, time.Now),
 		ProfileLimit: ratelimit.New(30, time.Minute, time.Now),
 		TrustProxy:   cfg.TrustProxy,
+
+		Sessions:         identity.NewSessions(pool, time.Now),
+		Access:           accessSvc,
+		CodeLogin:        cfg.FeatureCodeLogin,
+		Orders:           ordersSvc,
+		Results:          results.NewService(ordersSvc, pool),
+		Cookie:           httpapi.CookieConfig{Secure: cfg.CookieSecure},
+		CodeLimit:        ratelimit.NewStore(pool, time.Now),
+		OrderCreateLimit: ratelimit.New(30, time.Minute, time.Now),
+		// SCR-06 polls every few seconds; the margin covers several tabs.
+		OrderReadLimit: ratelimit.New(240, time.Minute, time.Now),
+		AllowedOrigins: cfg.AllowedOrigins,
 	})
 
 	srv := &http.Server{
@@ -197,4 +236,15 @@ func Migrate(ctx context.Context, cfg config.Config, out io.Writer, args []strin
 		}
 	}
 	return nil
+}
+
+func codeKeys(cfg config.Config) (access.Keys, error) {
+	if cfg.CodeLookupKey.IsZero() || cfg.CodeVaultKey.IsZero() {
+		return access.Keys{}, errors.New("COSMOS_CODE_LOOKUP_KEY and COSMOS_CODE_VAULT_KEY are required (hex, 32 bytes)")
+	}
+	keys, err := access.ParseKeys(cfg.CodeLookupKey.Reveal(), cfg.CodeVaultKey.Reveal())
+	if err != nil {
+		return access.Keys{}, fmt.Errorf("configuration: %w", err)
+	}
+	return keys, nil
 }

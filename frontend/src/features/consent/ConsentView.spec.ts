@@ -298,10 +298,10 @@ describe('ConsentView: blocked, the default (Q12 open)', () => {
     expect(ordersMock.orderCount()).toBe(0)
   })
 
-  it('stays shut for a configuration that claims legal readiness outside the stand', async () => {
+  it('stays shut for a production server that claims legal readiness (live waits for Q12)', async () => {
     accessMock.seed('available')
     const orders = recordOrders()
-    server.use(http.get(CONFIG, () => HttpResponse.json(testCreationConfig())))
+    server.use(http.get(CONFIG, () => HttpResponse.json({ ...testCreationConfig(), environment: 'production' })))
     await open()
 
     await vi.waitFor(() => {

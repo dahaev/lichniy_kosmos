@@ -44,6 +44,7 @@ func TestLoadOverrides(t *testing.T) {
 		"COSMOS_LOG_FORMAT":       "text",
 		"COSMOS_SHUTDOWN_TIMEOUT": "90s",
 		"COSMOS_READY_TIMEOUT":    "500ms",
+		"COSMOS_ALLOWED_ORIGINS":  "https://example.test",
 	}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
@@ -127,5 +128,43 @@ func TestLoadTrustProxy(t *testing.T) {
 	base["COSMOS_TRUST_PROXY"] = "maybe"
 	if _, err = Load(env(base)); err == nil {
 		t.Fatal("invalid COSMOS_TRUST_PROXY accepted")
+	}
+}
+
+func TestLoadCreationGate(t *testing.T) {
+	base := map[string]string{"COSMOS_DATABASE_URL": "postgres://localhost/cosmos"}
+	cfg, err := Load(env(base))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.LegalReady || cfg.FeatureGeneration || cfg.FeatureCodeLogin || cfg.ConsentVersion != "" || !cfg.CookieSecure {
+		t.Errorf("defaults must keep creation closed and cookies secure: %+v", cfg)
+	}
+
+	open := map[string]string{
+		"COSMOS_DATABASE_URL":       "postgres://localhost/cosmos",
+		"COSMOS_LEGAL_READY":        "true",
+		"COSMOS_CONSENT_VERSION":    "local-test-1",
+		"COSMOS_FEATURE_GENERATION": "true",
+		"COSMOS_COOKIE_SECURE":      "false",
+		"COSMOS_ALLOWED_ORIGINS":    "http://127.0.0.1:5173, http://localhost:5173",
+	}
+	cfg, err = Load(env(open))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if !cfg.LegalReady || !cfg.FeatureGeneration || cfg.CookieSecure || len(cfg.AllowedOrigins) != 2 {
+		t.Errorf("unexpected cfg: %+v", cfg)
+	}
+
+	for name, m := range map[string]map[string]string{
+		"legal without consent": {"COSMOS_DATABASE_URL": "x", "COSMOS_LEGAL_READY": "true"},
+		"production no origins": {"COSMOS_DATABASE_URL": "x", "COSMOS_ENV": "production"},
+		"production insecure":   {"COSMOS_DATABASE_URL": "x", "COSMOS_ENV": "production", "COSMOS_ALLOWED_ORIGINS": "https://a.test", "COSMOS_COOKIE_SECURE": "false"},
+		"bad bool":              {"COSMOS_DATABASE_URL": "x", "COSMOS_FEATURE_GENERATION": "yes please"},
+	} {
+		if _, err := Load(env(m)); err == nil {
+			t.Errorf("%s: want error", name)
+		}
 	}
 }

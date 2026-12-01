@@ -43,10 +43,15 @@ func limited(l Limiter, trustProxy bool, detail string, next http.HandlerFunc) h
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		if ok, retry := l.Allow(clientIP(r, trustProxy)); !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(retry.Seconds()))))
+			w.Header().Set("Retry-After", retryAfterSeconds(retry))
 			writeProblem(w, r, http.StatusTooManyRequests, codeRateLimited, detail)
 			return
 		}
 		next(w, r)
 	}
+}
+
+// retryAfterSeconds renders Retry-After: whole seconds, at least 1.
+func retryAfterSeconds(d time.Duration) string {
+	return strconv.Itoa(max(1, int(math.Ceil(d.Seconds()))))
 }

@@ -46,6 +46,24 @@ type Config struct {
 	// TrustProxy takes the client address for rate limits from
 	// X-Forwarded-For; only behind the production Caddy.
 	TrustProxy bool
+
+	// Code secrets (hex, ARCH §10.2); required by serve and admin codes.
+	CodeLookupKey secret.String
+	CodeVaultKey  secret.String
+
+	// Creation gate (§11.3, Q12): LegalReady and FeatureGeneration must both
+	// be true and ConsentVersion set, or POST /orders answers 403.
+	LegalReady        bool
+	ConsentVersion    string
+	FeatureCodeLogin  bool
+	FeatureGeneration bool
+
+	// CookieSecure: `__Host-lk_sid` with Secure (default). Local http
+	// development may turn it off.
+	CookieSecure bool
+	// AllowedOrigins is the Origin allow list for state-changing calls
+	// (§9.4); required outside local and test.
+	AllowedOrigins []string
 }
 
 // Load reads configuration through getenv (os.Getenv in production, a map in tests).
@@ -89,6 +107,46 @@ func Load(getenv func(string) string) (Config, error) {
 			errs = append(errs, fmt.Errorf("COSMOS_TRUST_PROXY: want true or false, got %q", v))
 		}
 		cfg.TrustProxy = b
+	}
+
+	cfg.CodeLookupKey = secret.New(strings.TrimSpace(getenv("COSMOS_CODE_LOOKUP_KEY")))
+	cfg.CodeVaultKey = secret.New(strings.TrimSpace(getenv("COSMOS_CODE_VAULT_KEY")))
+	cfg.ConsentVersion = strings.TrimSpace(getenv("COSMOS_CONSENT_VERSION"))
+	cfg.CookieSecure = true
+	bools := []struct {
+		key string
+		dst *bool
+	}{
+		{key: "COSMOS_LEGAL_READY", dst: &cfg.LegalReady},
+		{key: "COSMOS_FEATURE_CODE_LOGIN", dst: &cfg.FeatureCodeLogin},
+		{key: "COSMOS_FEATURE_GENERATION", dst: &cfg.FeatureGeneration},
+		{key: "COSMOS_COOKIE_SECURE", dst: &cfg.CookieSecure},
+	}
+	for _, b := range bools {
+		v := strings.TrimSpace(getenv(b.key))
+		if v == "" {
+			continue
+		}
+		parsed, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s: want true or false, got %q", b.key, v))
+			continue
+		}
+		*b.dst = parsed
+	}
+	if cfg.LegalReady && cfg.ConsentVersion == "" {
+		errs = append(errs, errors.New("COSMOS_CONSENT_VERSION: required when COSMOS_LEGAL_READY=true"))
+	}
+	for o := range strings.SplitSeq(getenv("COSMOS_ALLOWED_ORIGINS"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			cfg.AllowedOrigins = append(cfg.AllowedOrigins, o)
+		}
+	}
+	if len(cfg.AllowedOrigins) == 0 && (cfg.Env == EnvStaging || cfg.Env == EnvProduction) {
+		errs = append(errs, errors.New("COSMOS_ALLOWED_ORIGINS: required in staging and production"))
+	}
+	if !cfg.CookieSecure && (cfg.Env == EnvStaging || cfg.Env == EnvProduction) {
+		errs = append(errs, errors.New("COSMOS_COOKIE_SECURE: must be true in staging and production"))
 	}
 
 	if v := getenv("COSMOS_DB_MAX_CONNS"); v != "" {

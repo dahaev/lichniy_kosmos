@@ -40,9 +40,11 @@ export const consentTexts = {
  * - `blocked`: no legal permission (`legal_ready=false`, Q12 open) or an open
  *   configuration that is not the mock stand's: real creation waits for Q12;
  * - `generation_off`: `features.generation=false` (К11, owner decision 1);
- * - `test`: the dev build served by MSW with the explicit test configuration.
- * `live` arrives with Q12 and is not implemented: a real open configuration
- * reads as `blocked`.
+ * - `test`: a dev build with the explicit test configuration, served either
+ *   by MSW or by a local/test backend (integration MVP, decision 39: the
+ *   local stand creates real orders in the dev database).
+ * `live` arrives with Q12 and is not implemented: an open configuration of a
+ * staging or production server, or any production build, reads as `blocked`.
  */
 export type CreationMode = 'blocked' | 'generation_off' | 'test'
 
@@ -57,7 +59,8 @@ export interface CreationConditions {
 export function creationMode({ config, mocked, devBuild }: CreationConditions): CreationMode {
   if (!config.legal_ready || config.consent_version === '') return 'blocked'
   if (!config.features.generation) return 'generation_off'
-  return devBuild && mocked ? 'test' : 'blocked'
+  const localServer = config.environment === 'local' || config.environment === 'test'
+  return devBuild && (mocked || localServer) ? 'test' : 'blocked'
 }
 
 // ─── Session and configuration ────────────────────────────────────────────

@@ -1,11 +1,13 @@
 <script setup lang="ts">
 // SCR-05 §0.5 п. 3: the banner of the explicit test mode. Loaded only through
 // `import.meta.env.DEV` in ConsentView, so no production bundle contains it.
-// The wording is a proposal, not legal text.
+// The wording is a proposal, not legal text. On the local backend the order
+// is real (dev database) — the banner says where it is created.
+withDefaults(defineProps<{ mocked?: boolean }>(), { mocked: true })
 </script>
 
 <template>
-  <p class="consent-test-banner" data-test-mode>Тестовый режим. Заказ создаётся на моке, юридический текст не утверждён.</p>
+  <p class="consent-test-banner" data-test-mode>Тестовый режим. Заказ создаётся {{ mocked ? 'на моке' : 'на локальном сервере' }}, юридический текст не утверждён.</p>
 </template>
 
 <style scoped>
